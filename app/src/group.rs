@@ -831,8 +831,15 @@ fn text_card(t: &TextView, gid: &str, nav: Nav) -> Element {
                         ),
                 )
                 .child(
-                    SelectableText::new()
-                        .span(Span::new(text))
+                    format::links(&text)
+                        .into_iter()
+                        .fold(SelectableText::new(), |el, (piece, link)| {
+                            if link {
+                                el.child(link_label(piece, d.font_md(), c.accent_text))
+                            } else {
+                                el.span(Span::new(piece.to_owned()))
+                            }
+                        })
                         .font_size(d.font_md())
                         .color(c.text_strong)
                         .width(Size::fill()),
@@ -860,6 +867,22 @@ fn text_card(t: &TextView, gid: &str, nav: Nav) -> Element {
                                 .on_press(move |_| copy(nav, &copied)),
                         ),
                 ),
+        )
+        .into_element()
+}
+
+/// A link inside a text, flowing with it, that opens in the browser when pressed.
+fn link_label(url: &str, size: f32, color: Color) -> Element {
+    let open = url.to_owned();
+    rect()
+        .cursor(CursorIcon::Pointer)
+        .on_press(move |_| flipflop::platform::open_url(&open))
+        .child(
+            label()
+                .text(url.to_owned())
+                .font_size(size)
+                .color(color)
+                .text_decoration(TextDecoration::Underline),
         )
         .into_element()
 }

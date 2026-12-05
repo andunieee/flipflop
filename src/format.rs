@@ -36,6 +36,46 @@ pub fn is_link(text: &str) -> bool {
     (t.starts_with("http://") || t.starts_with("https://")) && !t.contains(char::is_whitespace)
 }
 
+/// `text` cut into pieces in order, each flagged when it is a web link: `see https://a.b.` is
+/// `see `, `https://a.b` (a link) and `.`. Punctuation closing a sentence is left out of the link,
+/// and so is a `)` it did not open.
+pub fn links(text: &str) -> Vec<(&str, bool)> {
+    let mut pieces = Vec::new();
+    let mut rest = text;
+    while let Some(start) = ["http://", "https://"]
+        .iter()
+        .filter_map(|scheme| rest.find(scheme))
+        .min()
+    {
+        let tail = &rest[start..];
+        let mut end = tail.find(char::is_whitespace).unwrap_or(tail.len());
+        while let Some(last) = tail[..end].chars().last() {
+            let unopened =
+                last == ')' && tail[..end].matches('(').count() < tail[..end].matches(')').count();
+            if !(".,;:!?'\"".contains(last) || unopened) {
+                break;
+            }
+            end -= last.len_utf8();
+        }
+        let scheme = tail.find("//").unwrap() + 2;
+        if end <= scheme {
+            // A bare scheme: nothing to open, so it stays text.
+            pieces.push((&rest[..start + scheme], false));
+            rest = &tail[scheme..];
+            continue;
+        }
+        if start > 0 {
+            pieces.push((&rest[..start], false));
+        }
+        pieces.push((&tail[..end], true));
+        rest = &tail[end..];
+    }
+    if !rest.is_empty() {
+        pieces.push((rest, false));
+    }
+    pieces
+}
+
 /// `AB` for "Anna's Box", `P` for "parents".
 pub fn initials(name: &str) -> String {
     let mut words = name
@@ -62,6 +102,18 @@ mod tests {
         assert_eq!(size(250_000_000), "250 MB");
         assert!(is_link("https://example.com/a?b=c"));
         assert!(!is_link("see https://example.com"));
+        assert_eq!(links("no links"), [("no links", false)]);
+        assert_eq!(
+            links("see https://a.b/c?d=e, or (http://x.y/z_(1)).\nhttps://"),
+            [
+                ("see ", false),
+                ("https://a.b/c?d=e", true),
+                (", or (", false),
+                ("http://x.y/z_(1)", true),
+                (").\nhttps://", false),
+            ]
+        );
+        assert_eq!(links("https://a.b"), [("https://a.b", true)]);
         assert_eq!(initials("Anna's Box"), "AS");
         assert_eq!(initials("parents"), "P");
         assert_eq!(initials(""), "");
