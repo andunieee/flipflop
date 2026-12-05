@@ -29,6 +29,9 @@ jobs:
   linux:
     name: linux (x86_64)
     runs-on: ubuntu-22.04 # the oldest glibc we can get, so the packages run on most distros
+    # The jobs that repackage this one's files take its version: git refuses the checkout in a container.
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,9 +46,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Package
+        id: package
         run: |
           set -euo pipefail
           version="$(packaging/version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           packaging/linux/stage.sh
           packaging/linux/deb.sh
           packaging/linux/rpm.sh
@@ -76,19 +81,18 @@ jobs:
           name: linux
           path: linux
       - name: Stage the portable app
-        id: stage
-        run: |
-          version="$(packaging/version.sh)"
-          cp linux/flipflop-linux-x86_64-v${version}.tar.gz packaging/flatpak/flipflop.tar.gz
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          version: ${{ needs.linux.outputs.version }}
+        run: cp "linux/flipflop-linux-x86_64-v${version}.tar.gz" packaging/flatpak/flipflop.tar.gz
       # The image's own system installation is a read-only lower overlay layer. When Flathub publishes a newer
       # 25.08 than the image has, installing into it updates it in place, and ostree cannot rename a directory
       # there: "Invalid cross-device link" (EXDEV), before anything is built. A user installation starts empty
       # in the writable layer, so --user installs the SDK and runtime there instead.
       - name: Build the bundle
+        env:
+          version: ${{ needs.linux.outputs.version }}
         run: |
           set -euo pipefail
-          version="$(packaging/version.sh)"
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak-builder --user --repo=repo --disable-rofiles-fuse --install-deps-from=flathub \
             --force-clean --default-branch=master --arch=x86_64 --state-dir=.flatpak-builder \
@@ -98,7 +102,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: flatpak
-          path: flipflop-linux-x86_64-v${{ steps.stage.outputs.version }}.flatpak
+          path: flipflop-linux-x86_64-v${{ needs.linux.outputs.version }}.flatpak
 
   # The .deb from the linux job, repackaged for Arch (packaging/aur/pkgbuild.sh, the same PKGBUILD the AUR gets).
   # Signed when the GPG_PRIVATE_KEY (base64 of an exported secret key) and GPG_KEY_ID secrets are set.
@@ -114,9 +118,10 @@ jobs:
           path: linux
 
       - name: Build the .pkg.tar.zst
+        env:
+          version: ${{ needs.linux.outputs.version }}
         run: |
           set -euo pipefail
-          version="$(packaging/version.sh)"
           mkdir -p pkgbuild dist
           cp "linux/flipflop-linux-amd64-v${version}.deb" "pkgbuild/flipflop-${version}.deb"
           packaging/aur/pkgbuild.sh "$version" "$(sha256sum pkgbuild/*.deb | cut -d' ' -f1)" > pkgbuild/PKGBUILD
