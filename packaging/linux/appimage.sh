@@ -3,7 +3,7 @@
 # Needs cargo, and appimagetool in PATH (or it is downloaded). Usage: packaging/linux/appimage.sh   -> dist/
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+version=$(packaging/version.sh)
 [ -x dist/stage/portable/flipflop/bin/flipflop-gui ] || packaging/linux/stage.sh
 
 app=dist/stage/portable/flipflop

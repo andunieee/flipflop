@@ -3,7 +3,7 @@
 # Needs dpkg-deb. Usage: packaging/linux/deb.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+version=$(packaging/version.sh)
 dir=$(mktemp -d)/flipflop
 cp -a dist/stage/root "$dir"
 mkdir -p "$dir/DEBIAN"

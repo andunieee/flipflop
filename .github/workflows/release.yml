@@ -32,12 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the tag matches Cargo.toml
-        run: |
-          [ "${GITHUB_REF_TYPE}" = tag ] || exit 0
-          crate="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-          [ "v${crate}" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != Cargo.toml version ${crate}"; exit 1; }
-
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -51,7 +45,7 @@ jobs:
       - name: Package
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           packaging/linux/stage.sh
           packaging/linux/deb.sh
           packaging/linux/rpm.sh
@@ -84,7 +78,7 @@ jobs:
       - name: Stage the portable app
         id: stage
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           cp linux/flipflop-linux-x86_64-v${version}.tar.gz packaging/flatpak/flipflop.tar.gz
           echo "version=$version" >> "$GITHUB_OUTPUT"
       # The image's own system installation is a read-only lower overlay layer. When Flathub publishes a newer
@@ -94,7 +88,7 @@ jobs:
       - name: Build the bundle
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak-builder --user --repo=repo --disable-rofiles-fuse --install-deps-from=flathub \
             --force-clean --default-branch=master --arch=x86_64 --state-dir=.flatpak-builder \
@@ -122,7 +116,7 @@ jobs:
       - name: Build the .pkg.tar.zst
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           mkdir -p pkgbuild dist
           cp "linux/flipflop-linux-amd64-v${version}.deb" "pkgbuild/flipflop-${version}.deb"
           packaging/aur/pkgbuild.sh "$version" "$(sha256sum pkgbuild/*.deb | cut -d' ' -f1)" > pkgbuild/PKGBUILD
@@ -165,7 +159,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           powershell -NoProfile -File packaging/windows/setup.ps1
           mkdir -p out
           mv "dist/flipflop-${version}-setup.exe" "out/flipflop-windows-x64-setup-v${version}.exe"
@@ -188,7 +182,7 @@ jobs:
       - name: Package
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           packaging/macos/dmg.sh
           mkdir -p out
           mv "dist/flipflop-${version}.dmg" "out/flipflop-macos-arm64-v${version}.dmg"
@@ -247,7 +241,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          version="$(packaging/version.sh)"
           (cd android && ./gradlew :app:assembleRelease -Pprofile=release -Pabis=arm64-v8a,armeabi-v7a,x86_64)
           mkdir -p dist
           cp android/app/build/outputs/apk/release/*.apk "dist/flipflop-android-v${version}.apk"

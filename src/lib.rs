@@ -1,5 +1,5 @@
-/// The crate version, as the packages and the Settings page show it.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version, from the git tags (`git describe`, see build.rs), as the Settings page shows it.
+pub const VERSION: &str = env!("FLIPFLOP_VERSION");
 
 pub mod apps;
 pub mod ble;

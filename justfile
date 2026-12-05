@@ -72,7 +72,7 @@ appimage: portable
 flatpak: portable
     #!/usr/bin/env bash
     set -euo pipefail
-    version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    version=$(packaging/version.sh)
     tar -czf packaging/flatpak/flipflop.tar.gz -C dist/stage/portable flipflop
     flatpak-builder --user --force-clean --install-deps-from=flathub --state-dir=dist/flatpak-state \
         --repo=dist/flatpak-repo dist/flatpak-build packaging/flatpak/dev.flipflop.app.yml
@@ -82,7 +82,7 @@ flatpak: portable
 arch: deb
     #!/usr/bin/env bash
     set -euo pipefail
-    version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+    version=$(packaging/version.sh)
     dir=$(mktemp -d)
     cp "dist/flipflop_${version}_amd64.deb" "$dir/flipflop-${version}.deb"
     packaging/aur/pkgbuild.sh "$version" "$(sha256sum "$dir"/*.deb | cut -d' ' -f1)" > "$dir/PKGBUILD"

@@ -36,10 +36,19 @@ android {
         // Freya's skia is built against API 26 (see android/build-native.sh), so the app needs Android 8.
         minSdk = 26
         targetSdk = 34
-        val cargoVersion = Regex("""(?m)^version = "([^"]+)"""").find(rootDir.parentFile.resolve("Cargo.toml").readText())!!.groupValues[1]
-        versionName = cargoVersion
+        // The version is the git tag, as build.rs: the name is `git describe` (0.2.5, or 0.2.5-8-g208d396 past
+        // the tag), the code is from the last v* tag.
+        fun describe(vararg args: String): String? = runCatching {
+            providers.exec {
+                workingDir = rootDir.parentFile
+                commandLine(listOf("git", "describe", "--tags", "--match", "v[0-9]*") + args)
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim().removePrefix("v").ifEmpty { null }
+        }.getOrNull()
+        val release = describe("--abbrev=0") ?: "0.0.0"
+        versionName = describe() ?: release
         // 0.1.2 -> 1002, 1.4.7 -> 1040007
-        versionCode = cargoVersion.split(".").map { it.toInt() }.let { it[0] * 1_000_000 + it[1] * 1_000 + it[2] }
+        versionCode = release.split(".").map { it.toInt() }.let { it[0] * 1_000_000 + it[1] * 1_000 + it[2] }.coerceAtLeast(1)
         ndk { abiFilters += abis }
     }
 

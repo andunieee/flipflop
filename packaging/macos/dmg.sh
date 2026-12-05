@@ -3,7 +3,7 @@
 # to drag it to). On macOS, with the Xcode command line tools. Usage: packaging/macos/dmg.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+version=$(packaging/version.sh)
 # macOS versions need a major of at least 1
 IFS=. read -r major minor patch <<<"$version"
 bundle_version="$(( major < 1 ? 1 : major )).$minor.$patch"

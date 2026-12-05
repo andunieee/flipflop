@@ -3,7 +3,9 @@
 # Usage: powershell -File packaging\windows\setup.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
-$version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+# the last v* git tag, as packaging/version.sh
+try { $tag = git describe --tags --match 'v[0-9]*' --abbrev=0 2>$null } catch { $tag = $null }
+$version = if ($LASTEXITCODE -eq 0 -and $tag) { $tag.Trim().TrimStart('v') } else { "0.0.0" }
 cargo build --release --locked -p flipflop-app --bin flipflop-gui
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory

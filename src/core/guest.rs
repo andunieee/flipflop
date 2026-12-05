@@ -50,7 +50,7 @@ const LAN_PORT: u16 = 53530;
 /// the page built from the same source as the app that made it (see .github/workflows/pages.yml).
 const WEB_PAGE: &str = concat!(
     "https://flipflop.name/guest/v",
-    env!("CARGO_PKG_VERSION"),
+    env!("FLIPFLOP_RELEASE"),
     "/"
 );
 const TAG_CONTROL: u8 = 0;

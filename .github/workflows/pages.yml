@@ -38,12 +38,6 @@ jobs:
       # ref and git refuses (actions/checkout#1471). The only use of tags is listing them, below.
       - uses: actions/checkout@v4
 
-      - name: Tag is the Cargo.toml version
-        if: github.ref_type == 'tag'
-        run: |
-          crate="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-          [ "v${crate}" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != Cargo.toml version ${crate}"; exit 1; }
-
       - uses: dtolnay/rust-toolchain@stable
         if: github.ref_type == 'tag'
         with:

@@ -185,7 +185,7 @@ curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/lat
 
 ## Building the packages
 
-`.github/workflows/release.yml` builds all of these when a `v*` tag is pushed (the tag has to match `version` in `Cargo.toml`, which is also the version of every package). To build one yourself, you must be on the target OS; the scripts in `packaging/` build the release `flipflop-gui` and package it. Everything needs Rust and the usual [Run](#run) requirements. Packages end up in `dist/`.
+`.github/workflows/release.yml` builds all of these when a `v*` tag is pushed (the tag is the version of the app and of every package: nothing else holds it, see `build.rs` and `packaging/version.sh`). To build one yourself, you must be on the target OS; the scripts in `packaging/` build the release `flipflop-gui` and package it. Everything needs Rust and the usual [Run](#run) requirements. Packages end up in `dist/`.
 
 | Package | Run on | Command | Also needs |
 | --- | --- | --- | --- |
