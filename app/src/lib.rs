@@ -116,7 +116,7 @@ pub(crate) fn stop_editing() -> bool {
     let platform = Platform::get();
     platform
         .current_window()
-        .send(UserEvent::FocusAccessibilityNode(
+        .send(WindowCommand::FocusAccessibilityNode(
             AccessibilityFocusStrategy::Node(AccessibilityId(0)),
         ));
     // Hide it now rather than wait for the focus update: the framework only hides keyboards it
@@ -225,7 +225,6 @@ fn android_main(droid_app: winit::platform::android::activity::AndroidApp) {
     use std::sync::OnceLock;
 
     use freya::android::AndroidPlugin;
-    use freya_winit::renderer::NativeEvent;
     use winit::{event_loop::EventLoop, platform::android::EventLoopBuilderExtAndroid};
 
     /// The node: one per process, which can outlive an activity while files are moving.
@@ -241,7 +240,7 @@ fn android_main(droid_app: winit::platform::android::activity::AndroidApp) {
     });
     let _guard = rt.enter();
 
-    let event_loop = EventLoop::<NativeEvent>::with_user_event()
+    let event_loop = EventLoop::builder()
         .with_android_app(droid_app.clone())
         .build()
         .expect("Failed to build event loop");

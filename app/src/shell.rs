@@ -72,20 +72,29 @@ impl Component for Shell {
             .content(Content::flex())
             .on_global_key_down(on_back)
             .map(cfg!(not(target_os = "android")).then_some(()), |el, ()| {
-                el.on_global_file_hover(move |_| {
-                    let mut ui = nav.ui;
-                    ui.write().drop_hover = true;
+                el.on_drag_over(move |e: Event<DragEventData>| {
+                    if e.data.has_files() {
+                        e.accept(DropAction::Copy);
+                        let mut ui = nav.ui;
+                        ui.write().drop_hover = true;
+                    }
                 })
-                .on_global_file_hover_cancelled(move |_| {
+                .on_drag_leave(move |_| {
                     let mut ui = nav.ui;
                     ui.write().drop_hover = false;
                 })
-                .on_file_drop(move |e: Event<FileEventData>| {
+                .on_drop(move |e: Event<DragEventData>| {
                     let mut ui = nav.ui;
                     ui.write().drop_hover = false;
-                    #[cfg(not(target_os = "android"))]
-                    nav.dropped(e.file_paths.clone());
-                    let _ = e;
+                    let data = e.data.clone();
+                    spawn(async move {
+                        if let Ok(paths) = data.read_files().await {
+                            #[cfg(not(target_os = "android"))]
+                            nav.dropped(paths);
+                            #[cfg(target_os = "android")]
+                            let _ = paths;
+                        }
+                    });
                 })
             })
             // Right-click menus are the desktop's, whichever layout the width picks.

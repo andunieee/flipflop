@@ -18,11 +18,11 @@ path = "src/main.rs"
 [dependencies]
 flipflop = { path = ".." }
 ciborium = "0.2"
-hypereffect = "=0.7.0"
-freya-hypereffect = "0.2.0"
+hypereffect = "=0.8.0"
+freya-hypereffect = "0.3.1"
 base64 = "0.22"
-freya = { version = "0.6.0-alpha", features = ["radio", "engine"] }
-freya-winit = "0.6.0-alpha"
+freya = { version = "0.6.0-alpha.3", features = ["radio", "engine"] }
+freya-winit = "0.6.0-alpha.3"
 iroh = "1.4.1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 anyhow = "1"
@@ -32,7 +32,7 @@ bytes = "1"
 libloading = "0.8"
 
 [dev-dependencies]
-freya-testing = "0.6.0-alpha"
+freya-testing = "0.6.0-alpha.3"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -44,4 +44,4 @@ rfd = "0.15"
 jni = "0.21"
 android_logger = "0.15"
 log = "0.4"
-winit = { version = "0.30.12", features = ["android-native-activity", "rwh_06"] }
+winit = { version = "0.31.0-beta.4", features = ["android-native-activity"] }

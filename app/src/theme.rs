@@ -84,29 +84,29 @@ impl Palette {
             light_theme()
         };
         theme.name = if self.dark { "dark" } else { "light" };
-        let base = if self.dark { DARK_COLORS } else { LIGHT_COLORS };
-        theme.colors = ColorsSheet {
-            primary: self.accent,
-            secondary: self.accent_hover,
-            tertiary: self.accent_text,
-            success: self.success,
-            warning: self.warn,
-            error: self.error,
-            info: self.info,
-            background: self.window_bg,
-            surface_primary: self.chip_bg_hover,
-            surface_secondary: self.card_bg,
-            surface_tertiary: self.inset_bg,
-            border: self.border_strong,
-            border_focus: self.accent,
-            text_primary: self.text_strong,
-            text_secondary: self.text_muted,
-            text_placeholder: self.text_faint,
-            text_highlight: self.accent_text,
-            ..base
-        };
+        for (role, color) in [
+            (ColorRole::Primary, self.accent),
+            (ColorRole::Secondary, self.accent_hover),
+            (ColorRole::Tertiary, self.accent_text),
+            (ColorRole::Success, self.success),
+            (ColorRole::Warning, self.warn),
+            (ColorRole::Error, self.error),
+            (ColorRole::Info, self.info),
+            (ColorRole::Background, self.window_bg),
+            (ColorRole::SurfacePrimary, self.chip_bg_hover),
+            (ColorRole::SurfaceSecondary, self.card_bg),
+            (ColorRole::SurfaceTertiary, self.inset_bg),
+            (ColorRole::Border, self.border_strong),
+            (ColorRole::BorderFocus, self.accent),
+            (ColorRole::TextPrimary, self.text_strong),
+            (ColorRole::TextSecondary, self.text_muted),
+            (ColorRole::TextPlaceholder, self.text_faint),
+            (ColorRole::TextHighlight, self.accent_text),
+        ] {
+            theme.set_var(role.key(), color);
+        }
         // A white thumb on the accent (on) or a grey track (off).
-        theme.set(
+        theme.set_theme(
             "switch",
             SwitchColorsThemePreference {
                 background: Preference::Specific(self.offline),

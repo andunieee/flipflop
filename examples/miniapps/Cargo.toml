@@ -15,7 +15,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 ciborium = "0.2"
-hypereffect = "=0.7.0"
+hypereffect = "=0.8.0"
 
 [features]
 default = ["checklist"]

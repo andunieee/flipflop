@@ -360,7 +360,11 @@ impl Skin for AppSkin {
             .map(props.label, |el, label| {
                 el.child(txt(label, d.font_sm(), c.text_muted, 400))
             })
-            .child(progress_bar(props.fraction))
+            .child(match props.fraction {
+                Some(fraction) => progress_bar(fraction).into_element(),
+                // not known: a spinner
+                None => CircularLoader::new().size(24.).into_element(),
+            })
             .into_element()
     }
 }
