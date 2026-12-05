@@ -126,14 +126,30 @@ Bluetooth needs BlueZ (`bluetoothd`) and libdbus.
 
 **Manually**: download the `windows-x64-setup-` `.msi` from the [releases page](https://github.com/andunieee/flipflop/releases) and run it. It installs for your user (no admin rights) and adds a Start menu entry and an uninstaller.
 
-**One-liner** (PowerShell), does the same: downloads the installer and runs it.
+**PowerShell**, does the same: downloads the installer and runs it. Works from PowerShell 3 (Windows 7 with WMF 3+) on; the first line turns on TLS 1.2, which GitHub requires and older Windows doesn't use by default.
 ```
-$u=(irm https://api.github.com/repos/andunieee/flipflop/releases/latest).assets.browser_download_url -match 'windows-x64-setup-v'; iwr $u -OutFile $env:TEMP\flipflop-setup.msi; Start-Process $env:TEMP\flipflop-setup.msi
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/andunieee/flipflop/releases/latest
+$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-setup-v.*\.msi$' } | Select-Object -First 1)
+$f = Join-Path $env:TEMP 'flipflop-setup.msi'
+Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $f
+Start-Process msiexec.exe -ArgumentList '/i', "`"$f`""
 ```
 
-**No installer** (PowerShell): downloads the `.zip` and unzips it to `%LOCALAPPDATA%\flipflop` (where `flipflop gui` looks for it). No Start menu entry.
+**No installer** (PowerShell): downloads the `.zip` and unzips it to `%LOCALAPPDATA%\flipflop` (where `flipflop gui` looks for it). No Start menu entry. Without `Expand-Archive` (before PowerShell 5) it unzips with the Windows shell.
 ```
-$u=((irm https://api.github.com/repos/andunieee/flipflop/releases/latest).assets.browser_download_url -match 'windows-x64-v.*\.zip$')[0]; iwr $u -OutFile $env:TEMP\flipflop.zip; Expand-Archive -Force $env:TEMP\flipflop.zip $env:LOCALAPPDATA; & $env:LOCALAPPDATA\flipflop\flipflop.exe
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/andunieee/flipflop/releases/latest
+$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-v.*\.zip$' } | Select-Object -First 1)
+$f = Join-Path $env:TEMP 'flipflop.zip'
+Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $f
+if (Get-Command Expand-Archive -ErrorAction SilentlyContinue) {
+    Expand-Archive -Force -Path $f -DestinationPath $env:LOCALAPPDATA
+} else {
+    $sh = New-Object -ComObject Shell.Application
+    $sh.Namespace($env:LOCALAPPDATA).CopyHere($sh.Namespace($f).Items(), 0x14)
+}
+& (Join-Path $env:LOCALAPPDATA 'flipflop\flipflop.exe')
 ```
 
 The app is unsigned, so SmartScreen shows "Windows protected your PC": More info → Run anyway.
