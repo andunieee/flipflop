@@ -21,6 +21,7 @@ use freya::{
     prelude::*,
     radio::use_radio,
 };
+use iroh::EndpointId;
 
 use crate::{
     backend::TYPING_PAUSE,
@@ -798,6 +799,22 @@ fn text_card(t: &TextView, gid: &str, nav: Nav) -> Element {
     let (c, d) = look();
     let (gid, id, text) = (gid.to_owned(), t.id.clone(), t.text.clone());
     let (open, copied) = (text.clone(), text.clone());
+    let body = match format::parse_shared_peer(&text) {
+        Some(shared) => SharedPeerCard { shared }.into_element(),
+        None => format::links(&text)
+            .into_iter()
+            .fold(SelectableText::new(), |el, (piece, link)| {
+                if link {
+                    el.child(link_label(piece, d.font_md(), c.accent_text))
+                } else {
+                    el.span(Span::new(piece.to_owned()))
+                }
+            })
+            .font_size(d.font_md())
+            .color(c.text_strong)
+            .width(Size::fill())
+            .into_element(),
+    };
     card()
         .key(&t.id)
         .child(
@@ -830,20 +847,7 @@ fn text_card(t: &TextView, gid: &str, nav: Nav) -> Element {
                                 .color(c.text_faint),
                         ),
                 )
-                .child(
-                    format::links(&text)
-                        .into_iter()
-                        .fold(SelectableText::new(), |el, (piece, link)| {
-                            if link {
-                                el.child(link_label(piece, d.font_md(), c.accent_text))
-                            } else {
-                                el.span(Span::new(piece.to_owned()))
-                            }
-                        })
-                        .font_size(d.font_md())
-                        .color(c.text_strong)
-                        .width(Size::fill()),
-                )
+                .child(body)
                 .child(
                     actions()
                         .maybe(t.mine, |el| {
@@ -885,6 +889,70 @@ fn link_label(url: &str, size: f32, color: Color) -> Element {
                 .text_decoration(TextDecoration::Underline),
         )
         .into_element()
+}
+
+/// A peer someone shared in a text: who it is, and the way to pair with it from here.
+#[derive(PartialEq)]
+struct SharedPeerCard {
+    shared: format::SharedPeer,
+}
+
+impl Component for SharedPeerCard {
+    fn render(&self) -> impl IntoElement {
+        let (c, d) = look();
+        let nav = use_consume::<Nav>();
+        let peers = use_radio::<Model, Channel>(Channel::Peers);
+        let me = use_radio::<Model, Channel>(Channel::Me);
+        let s = &self.shared;
+        let relay = s.relay.clone();
+        let id = s.key.parse::<EndpointId>().ok();
+        let short = id.map_or_else(|| s.key.clone(), |id| id.fmt_short().to_string());
+        let subtitle = match &s.alias {
+            Some(_) => format!("{} · {short}", s.name),
+            None => short,
+        };
+        let m = peers.read();
+        let known = id.and_then(|id| m.peers.iter().find(|p| p.id == id));
+        let action: Element = match (id, known) {
+            (None, _) => hint("Not a key FlipFlop can use.").into_element(),
+            (Some(_), _) if me.read().id == s.key => hint("This is you.").into_element(),
+            (Some(_), Some(p)) if p.pair_group.is_some() => {
+                let gid = p.pair_group.clone().unwrap();
+                Btn::secondary("Open")
+                    .icon(Icon::Open)
+                    .on_press(move |_| nav.open_group(&gid, None))
+                    .into_element()
+            }
+            (Some(_), Some(p)) if p.paired => badge("waiting for them", Tone::Muted).into_element(),
+            (Some(id), _) => Btn::primary("Pair")
+                .icon(Icon::Plus)
+                .on_press(move |_| nav.backend().connect_shared(id, relay.clone()))
+                .into_element(),
+        };
+        rect()
+            .horizontal()
+            .width(Size::fill())
+            .content(Content::flex())
+            .spacing(Dim::SPACE3)
+            .cross_align(Alignment::Center)
+            .child(icon(Icon::Person, 18., c.text_muted))
+            .child(
+                rect()
+                    .width(Size::flex(1.))
+                    .spacing(3.)
+                    .child(
+                        txt(
+                            s.alias.clone().unwrap_or_else(|| s.name.clone()),
+                            d.font_lg(),
+                            c.text_strong,
+                            650,
+                        )
+                        .elide(),
+                    )
+                    .child(txt(subtitle, d.font_xs(), c.text_faint, 400).elide()),
+            )
+            .child(action)
+    }
 }
 
 #[cfg(test)]
@@ -1165,7 +1233,65 @@ fn peer_section(peer: &Peer, m: &Model, nav: Nav) -> Vec<Element> {
                 )))
             })
             .into_element(),
+        overline("SHARE WITH A PEER").into_element(),
+        share_card(peer, m, nav),
     ]
+}
+
+/// Send this peer to another paired peer, as a text on their page they can pair from.
+fn share_card(peer: &Peer, m: &Model, nav: Nav) -> Element {
+    let others: Vec<(String, String)> = m
+        .paired_peers()
+        .filter(|p| p.id != peer.id)
+        .filter_map(|p| Some((p.pair_group.clone()?, peer_title(p))))
+        .collect();
+    let choice = nav
+        .ui
+        .read()
+        .share_choice
+        .min(others.len().saturating_sub(1));
+    let mut ui = nav.ui;
+    let id = peer.id;
+    let shared = format::SharedPeer {
+        key: id.to_string(),
+        name: peer.name.clone(),
+        alias: peer.alias.clone(),
+        relay: None,
+    };
+    card()
+        .child(card_body(Dim::SPACE2).map(
+            (!others.is_empty()).then_some(others.clone()),
+            |el, others| {
+                let (gid, selected) = others[choice].clone();
+                let title = selected.clone();
+                el.child(Select::new().selected_item(selected).children(
+                    others.into_iter().enumerate().map(|(i, (_, title))| {
+                        MenuItem::new()
+                            .selected(i == choice)
+                            .on_press(move |_| ui.write().share_choice = i)
+                            .child(title)
+                            .into_element()
+                    }),
+                ))
+                .child(Btn::primary("Share").icon(Icon::Send).on_press(move |_| {
+                    nav.backend().run(|core| {
+                        let relay = core.relay_of(id);
+                        let text = format::shared_peer(&format::SharedPeer {
+                            relay,
+                            ..shared.clone()
+                        });
+                        core.send_text(&gid, &text)
+                    });
+                    nav.toast(format!("Shared with {title}"));
+                }))
+            },
+        ))
+        .maybe(others.is_empty(), |el| {
+            el.child(card_body(0.).child(hint(
+                "No one to share them with: pair with another peer first.",
+            )))
+        })
+        .into_element()
 }
 
 fn rename_section(info: &GroupInfo, nav: Nav) -> Vec<Element> {

@@ -354,6 +354,14 @@ impl Backend {
         });
     }
 
+    /// Pair with a peer shared in a text, and dial it (see [`Core::connect_shared`]).
+    pub fn connect_shared(&self, id: EndpointId, relay: Option<String>) {
+        self.notice("Connecting…");
+        self.spawn(Some("Connected"), move |core| async move {
+            core.connect_shared(id, relay.as_deref()).await
+        });
+    }
+
     pub fn connect_ticket(&self, text: String) {
         let Some(core) = self.core() else { return };
         self.notice("Connecting…");

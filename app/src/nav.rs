@@ -125,6 +125,8 @@ pub struct Ui {
     pub toast: Option<(u64, String)>,
     /// The group the peer's page invites to, as an index into `Model::invitable`.
     pub invite_choice: usize,
+    /// The paired peer the peer's page shares that peer with, as an index into the others.
+    pub share_choice: usize,
     /// "system" | "light" | "dark"; kept in the data dir.
     pub theme: String,
     /// Desktop sidebar width, kept in the data dir once a drag ends.
@@ -154,6 +156,7 @@ impl Ui {
             drop_hover: false,
             toast: None,
             invite_choice: 0,
+            share_choice: 0,
             theme: if theme.is_empty() {
                 "system".into()
             } else {
@@ -234,6 +237,7 @@ impl Nav {
             let mut ui = self.ui.write();
             ui.group_tab = tab.unwrap_or("files").into();
             ui.invite_choice = 0;
+            ui.share_choice = 0;
         }
         self.go(Page::Group(id.into()));
     }

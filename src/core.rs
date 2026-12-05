@@ -18,7 +18,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow};
 use iroh::{
-    Endpoint, EndpointAddr, EndpointId,
+    Endpoint, EndpointAddr, EndpointId, RelayUrl, TransportAddr,
     address_lookup::MemoryLookup,
     endpoint::{Connection, QuicTransportConfig, VarInt, presets},
     endpoint_info::UserData,
@@ -711,6 +711,31 @@ impl Core {
         // Scanning or pasting someone's code is choosing to pair with them.
         self.pair(id);
         Ok(id)
+    }
+
+    /// Pair with a peer someone shared with us, then dial it. Pairing first saves the contact, so
+    /// it is redialed later if it cannot be reached now. `relay` is only a hint: the address
+    /// lookup still runs, and a relay that is wrong (or made up) is a path that never answers.
+    pub async fn connect_shared(&self, id: EndpointId, relay: Option<&str>) -> Result<()> {
+        if id == self.id() {
+            return Err(anyhow!("that is this device"));
+        }
+        if let Some(url) = relay.and_then(|r| r.parse::<RelayUrl>().ok()) {
+            self.0
+                .memory
+                .add_endpoint_info(EndpointAddr::new(id).with_relay_url(url));
+        }
+        self.pair(id);
+        self.connect(id).await
+    }
+
+    /// The relay a connected peer is reachable through, to pass on with it.
+    pub fn relay_of(&self, id: EndpointId) -> Option<String> {
+        let conn = self.0.peers.lock().unwrap().get(&id)?.conn.clone()?;
+        conn.paths().iter().find_map(|p| match p.remote_addr() {
+            TransportAddr::Relay(url) => Some(url.to_string()),
+            _ => None,
+        })
     }
 
     pub async fn connect(&self, id: EndpointId) -> Result<()> {

@@ -76,6 +76,73 @@ pub fn links(text: &str) -> Vec<(&str, bool)> {
     pieces
 }
 
+/// A peer passed on in a text, for whoever reads it to pair with.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SharedPeer {
+    /// Its key (the endpoint id).
+    pub key: String,
+    /// The name it uses for itself.
+    pub name: String,
+    /// What the sender calls it, if they renamed it.
+    pub alias: Option<String>,
+    /// The relay the sender reached it through, a hint for dialing it.
+    pub relay: Option<String>,
+}
+
+const SHARED_PEER: &str = "FlipFlop peer: ";
+
+/// The text a shared peer is sent as, readable as it is where it is not shown as a peer:
+///
+/// ```text
+/// FlipFlop peer: Anna
+/// name: anna-laptop (linux)
+/// alias: Anna
+/// key: 3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29
+/// relay: https://relay.example/
+/// ```
+pub fn shared_peer(peer: &SharedPeer) -> String {
+    let title = peer.alias.as_deref().unwrap_or(&peer.name);
+    let alias = peer
+        .alias
+        .as_ref()
+        .map(|a| format!("alias: {a}\n"))
+        .unwrap_or_default();
+    let relay = peer
+        .relay
+        .as_ref()
+        .map(|r| format!("\nrelay: {r}"))
+        .unwrap_or_default();
+    format!(
+        "{SHARED_PEER}{title}\nname: {}\n{alias}key: {}{relay}",
+        peer.name, peer.key
+    )
+}
+
+/// The peer in a text made by [`shared_peer`], if that is what it is.
+pub fn parse_shared_peer(text: &str) -> Option<SharedPeer> {
+    let mut lines = text.trim().lines();
+    lines.next()?.strip_prefix(SHARED_PEER)?;
+    let (mut key, mut name, mut alias, mut relay) = (None, None, None, None);
+    for line in lines {
+        let (field, value) = line.split_once(": ")?;
+        let value = Some(value.trim().to_owned()).filter(|v| !v.is_empty());
+        match field {
+            "key" => key = value,
+            "name" => name = value,
+            "alias" => alias = value,
+            "relay" => relay = value,
+            _ => return None,
+        }
+    }
+    let key = key.filter(|k| !k.contains(char::is_whitespace))?;
+    Some(SharedPeer {
+        key,
+        name: name?,
+        alias,
+        relay,
+    })
+}
+
 /// `AB` for "Anna's Box", `P` for "parents".
 pub fn initials(name: &str) -> String {
     let mut words = name
@@ -114,6 +181,34 @@ mod tests {
             ]
         );
         assert_eq!(links("https://a.b"), [("https://a.b", true)]);
+    }
+
+    #[test]
+    fn shared_peers_read_back() {
+        let anna = SharedPeer {
+            key: "3b6a27bc".into(),
+            name: "anna-laptop (linux)".into(),
+            alias: Some("Anna".into()),
+            relay: Some("https://relay.example/".into()),
+        };
+        assert_eq!(parse_shared_peer(&shared_peer(&anna)), Some(anna.clone()));
+        let own = SharedPeer {
+            alias: None,
+            relay: None,
+            ..anna
+        };
+        assert_eq!(
+            shared_peer(&own),
+            "FlipFlop peer: anna-laptop (linux)\nname: anna-laptop (linux)\nkey: 3b6a27bc"
+        );
+        assert_eq!(parse_shared_peer(&shared_peer(&own)), Some(own));
+        // Anything else typed in is just a text.
+        assert_eq!(parse_shared_peer("FlipFlop peer: x\nname: x"), None);
+        assert_eq!(
+            parse_shared_peer("FlipFlop peer: x\nname: x\nkey: a\nand more"),
+            None
+        );
+        assert_eq!(parse_shared_peer("hello"), None);
         assert_eq!(initials("Anna's Box"), "AS");
         assert_eq!(initials("parents"), "P");
         assert_eq!(initials(""), "");
