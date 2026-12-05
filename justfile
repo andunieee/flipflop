@@ -91,9 +91,9 @@ arch: deb
     mkdir -p dist
     mv "$dir"/flipflop-bin-*.pkg.tar.zst dist/
 
-# .msi and the portable dist\flipflop folder (Windows, needs WiX 3)
-msi:
-    powershell -NoProfile -File packaging/windows/msi.ps1
+# setup .exe and the portable dist\flipflop folder (Windows, needs Inno Setup 6)
+setup:
+    powershell -NoProfile -File packaging/windows/setup.ps1
 
 # .dmg and dist/flipflop.app (macOS)
 dmg:

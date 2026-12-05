@@ -2,7 +2,7 @@ name: Release
 
 # Builds every package when a "v" tag is pushed (or by hand, to just check they build):
 #   linux   : .deb, .rpm, .AppImage, .flatpak, an Arch .pkg.tar.zst and a .tar.gz of the portable app (x86_64)
-#   windows : .msi installer and a portable .zip (x86_64)
+#   windows : setup .exe (Inno Setup) and a portable .zip (x86_64)
 #   macos   : .dmg (Apple Silicon, unsigned)
 #   android : .apk (signed with the ANDROID_KEYSTORE_* secrets when set, with the debug key otherwise)
 # The desktop packages are the release flipflop-gui (crate app/, the Freya UI over the core), on its own.
@@ -160,21 +160,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      # packaging/windows/flipflop.wxs is a WiX 3 installer.
-      - name: Install WiX
-        shell: pwsh
-        run: |
-          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) { choco install wixtoolset -y --no-progress }
-          "C:\Program Files (x86)\WiX Toolset v3.14\bin" | Out-File -Append -Encoding ascii $env:GITHUB_PATH
-
+      # packaging/windows/flipflop.iss is an Inno Setup 6 installer; Inno Setup comes with the runner image.
       - name: Package
         shell: bash
         run: |
           set -euo pipefail
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-          powershell -NoProfile -File packaging/windows/msi.ps1
+          powershell -NoProfile -File packaging/windows/setup.ps1
           mkdir -p out
-          mv "dist/flipflop-${version}.msi" "out/flipflop-windows-x64-setup-v${version}.msi"
+          mv "dist/flipflop-${version}-setup.exe" "out/flipflop-windows-x64-setup-v${version}.exe"
           powershell -NoProfile -Command "Compress-Archive -Force -Path dist/flipflop -DestinationPath 'out/flipflop-windows-x64-v${version}.zip'"
 
       - uses: actions/upload-artifact@v4
@@ -281,7 +275,7 @@ jobs:
           FLAT=$(mktemp -d); NOTES=$(mktemp); cp -v -r dist/*/* "$FLAT"/
           cat > "$NOTES" <<'EOF'
           - **linux**: `.flatpak` (`flatpak install --user flipflop-*.flatpak`), `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), `.pkg.tar.zst` (Arch, or `flipflop-bin` from the AUR), `.AppImage` (any distro, needs FUSE: or run it with `--appimage-extract-and-run`; `--install-desktop-entry` adds it to the menu) or `.tar.gz` (unpack and run `flipflop/bin/flipflop-gui`). Bluetooth needs BlueZ.
-          - **windows**: the `-setup-` `.msi` (per user, no admin rights), or extract the `.zip` and run `flipflop\flipflop.exe`. Unsigned: SmartScreen asks "Run anyway".
+          - **windows**: the `-setup-` `.exe` (for you only without admin rights, or for everybody), or extract the `.zip` and run `flipflop\flipflop.exe`. Unsigned: SmartScreen asks "Run anyway".
           - **macos**: Apple Silicon `.dmg`, unsigned: first launch right-click > Open, or `xattr -dr com.apple.quarantine /Applications/flipflop.app`.
           - **android**: the `.apk` (Android 8+), or from [Zapstore](https://zapstore.dev). Allow installing from unknown sources.
           EOF

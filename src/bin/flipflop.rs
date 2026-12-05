@@ -130,10 +130,22 @@ fn gui_exe() -> Option<PathBuf> {
     if cfg!(target_os = "linux") {
         places.push("/opt/flipflop/bin/flipflop".into());
     }
-    if cfg!(windows)
-        && let Some(d) = std::env::var_os("LOCALAPPDATA")
-    {
-        places.push(Path::new(&d).join("flipflop").join("flipflop.exe"));
+    if cfg!(windows) {
+        places.extend(
+            windows_install_dirs()
+                .into_iter()
+                .map(|d| d.join("flipflop.exe")),
+        );
+        // The installer's default folders (for this user, for everybody), then the portable zip's.
+        if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+            places.push(Path::new(&d).join(r"Programs\flipflop\flipflop.exe"));
+        }
+        if let Some(d) = std::env::var_os("ProgramFiles") {
+            places.push(Path::new(&d).join(r"flipflop\flipflop.exe"));
+        }
+        if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+            places.push(Path::new(&d).join(r"flipflop\flipflop.exe"));
+        }
     }
     if cfg!(target_os = "macos") {
         places.push("/Applications/flipflop.app/Contents/MacOS/flipflop".into());
@@ -142,6 +154,31 @@ fn gui_exe() -> Option<PathBuf> {
         }
     }
     places.into_iter().find(|p| p.is_file())
+}
+
+/// The folders the Windows installer recorded (`InstallDir` under `Software\flipflop`, in HKCU when installed for
+/// this user only, in HKLM when for everybody), read with `reg` so no registry crate is needed.
+fn windows_install_dirs() -> Vec<PathBuf> {
+    ["HKCU", "HKLM"]
+        .iter()
+        .filter_map(|root| {
+            let out = std::process::Command::new("reg")
+                .args([
+                    "query",
+                    &format!(r"{root}\Software\flipflop"),
+                    "/v",
+                    "InstallDir",
+                ])
+                .output()
+                .ok()?;
+            let text = String::from_utf8_lossy(&out.stdout);
+            // "    InstallDir    REG_SZ    C:\...\flipflop"
+            let line = text
+                .lines()
+                .find(|l| l.trim_start().starts_with("InstallDir"))?;
+            Some(PathBuf::from(line.split_once("REG_SZ")?.1.trim()))
+        })
+        .collect()
 }
 
 async fn run_here(cli: &Cli, dir: &std::path::Path, cwd: std::path::PathBuf) -> Result<()> {

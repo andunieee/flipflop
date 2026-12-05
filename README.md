@@ -48,7 +48,7 @@ The page is `src/core/guest/page.html`; its engine is `web/`, a wasm crate that 
 
 ## CLI
 
-`flipflop` (clap) does everything the GUI does. Each command starts a node with the identity in `--dir` (default `~/.local/share/flipflop`, the same as the GUI, so both are the same device), waits for the peers it needs, does its job and gives the change a moment to sync. Only one process runs a node on a `--dir`. If the GUI (or a `serve`) already has it, the CLI checks the lock, finds the Unix socket (`ipc.sock` in the dir; a named pipe on Windows, untested) and sends the command there; the GUI runs it and the output comes back. Relative file paths are resolved in the CLI's working directory. `--downloads` is ignored in that case. Give one of them its own `FLIPFLOP_DIR` to keep two identities. `serve` keeps a node running (downloading, serving files) so offers stay available. `flipflop gui` (or `flipflop open`) starts the desktop app on the same `--dir`: `flipflop-gui` from `PATH` or next to `flipflop`, else the installed app (`/opt/flipflop`, `/Applications/flipflop.app`, `%LOCALAPPDATA%\flipflop`, then the Flatpak). The Linux packages put `flipflop-gui` in `/usr/bin`; the portable folder has it in `bin/` (`ln -s /opt/flipflop/bin/flipflop-gui ~/.local/bin/` puts it in `PATH` without taking the `flipflop` name), and so does the macOS app (`flipflop.app/Contents/MacOS/flipflop-gui`).
+`flipflop` (clap) does everything the GUI does. Each command starts a node with the identity in `--dir` (default `~/.local/share/flipflop`, the same as the GUI, so both are the same device), waits for the peers it needs, does its job and gives the change a moment to sync. Only one process runs a node on a `--dir`. If the GUI (or a `serve`) already has it, the CLI checks the lock, finds the Unix socket (`ipc.sock` in the dir; a named pipe on Windows, untested) and sends the command there; the GUI runs it and the output comes back. Relative file paths are resolved in the CLI's working directory. `--downloads` is ignored in that case. Give one of them its own `FLIPFLOP_DIR` to keep two identities. `serve` keeps a node running (downloading, serving files) so offers stay available. `flipflop gui` (or `flipflop open`) starts the desktop app on the same `--dir`: `flipflop-gui` from `PATH` or next to `flipflop`, else the installed app (`/opt/flipflop`, `/Applications/flipflop.app`, on Windows the folder the installer recorded, its default ones, or the zip's `%LOCALAPPDATA%\flipflop`, then the Flatpak). The Linux packages put `flipflop-gui` in `/usr/bin`; the portable folder has it in `bin/` (`ln -s /opt/flipflop/bin/flipflop-gui ~/.local/bin/` puts it in `PATH` without taking the `flipflop` name), and so does the macOS app (`flipflop.app/Contents/MacOS/flipflop-gui`).
 
     flipflop id                                  # id, name, ticket
     flipflop peers                               # nearby peers and contacts
@@ -124,16 +124,16 @@ Bluetooth needs BlueZ (`bluetoothd`) and libdbus.
 <details>
 <summary>Windows</summary>
 
-**Manually**: download the `windows-x64-setup-` `.msi` from the [releases page](https://github.com/andunieee/flipflop/releases) and run it. It installs for your user (no admin rights) and adds a Start menu entry and an uninstaller.
+**Manually**: download the `windows-x64-setup-` `.exe` from the [releases page](https://github.com/andunieee/flipflop/releases) and run it. It asks whether to install for you only (no admin rights) or for everybody, where to, and whether to add a desktop shortcut; it adds a Start menu entry and an uninstaller, and offers to start the app when done. It replaces an install from the older `.msi`.
 
 **PowerShell**, does the same: downloads the installer and runs it. Works from PowerShell 3 (Windows 7 with WMF 3+) on; the first line turns on TLS 1.2, which GitHub requires and older Windows doesn't use by default.
 ```
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/andunieee/flipflop/releases/latest
-$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-setup-v.*\.msi$' } | Select-Object -First 1)
-$f = Join-Path $env:TEMP 'flipflop-setup.msi'
+$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-setup-v.*\.exe$' } | Select-Object -First 1)
+$f = Join-Path $env:TEMP 'flipflop-setup.exe'
 Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $f
-Start-Process msiexec.exe -ArgumentList '/i', "`"$f`""
+Start-Process $f
 ```
 
 **No installer** (PowerShell): downloads the `.zip` and unzips it to `%LOCALAPPDATA%\flipflop` (where `flipflop gui` looks for it). No Start menu entry. Without `Expand-Archive` (before PowerShell 5) it unzips with the Windows shell.
@@ -195,7 +195,7 @@ curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/lat
 | `.flatpak` | Linux | `just flatpak` | `flatpak-builder` (fetches the freedesktop 25.08 runtime from flathub) |
 | `.pkg.tar.zst` | Arch | `just arch` | what `.deb` needs, `makepkg` |
 | portable folder / `.tar.gz` | Linux | `just portable` (→ `dist/stage/portable`) | |
-| `.msi`, portable folder | Windows | `just msi` | [WiX 3](https://wixtoolset.org/docs/wix3/) in `PATH` |
+| setup `.exe`, portable folder | Windows | `just setup` | [Inno Setup 6](https://jrsoftware.org/isinfo.php) |
 | `.dmg` | macOS | `just dmg` | Xcode command line tools |
 | `.apk` | any | `just apk` (→ `android/app/build/outputs/apk/release`) | a JDK 17+, cargo-ndk, NDK 27, Android SDK 35 (see [Run](#run)) |
 
@@ -215,7 +215,7 @@ After the GitHub release the workflow publishes to two stores. Each job only war
 - **Zapstore** (`zapstore.yaml`): `ZAPSTORE_OWNER_NSEC`, the `nsec` (or a `bunker://` URL) of the Nostr key that owns the listing (`ZAPSTORE_SIGN_WITH` is still accepted). The publish step (`packaging/zapstore`) signs the NIP-C1 certificate proof with the release keystore, so the Android keystore secrets above must be set before the first release: a debug-signed `.apk` cannot be published.
 - The Arch `.pkg.tar.zst` on the release is signed when `GPG_PRIVATE_KEY` (base64 of `gpg --export-secret-keys`) and `GPG_KEY_ID` are set.
 
-On macOS and Windows the packages are not code-signed or notarized. To do so, `codesign` and `notarytool` `dist/flipflop.app` in `packaging/macos/dmg.sh` before the `.dmg` is made, and sign `flipflop.exe` and the `.msi` with `signtool` in `packaging/windows/msi.ps1`.
+On macOS and Windows the packages are not code-signed or notarized. To do so, `codesign` and `notarytool` `dist/flipflop.app` in `packaging/macos/dmg.sh` before the `.dmg` is made, and sign `flipflop.exe` and the setup `.exe` with `signtool` in `packaging/windows/setup.ps1` (Inno Setup's `SignTool` directive signs the installer and its uninstaller).
 
 ### Icons
 
