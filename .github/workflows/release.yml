@@ -271,14 +271,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          FLAT=$(mktemp -d); NOTES=$(mktemp); cp -v -r dist/*/* "$FLAT"/
-          cat > "$NOTES" <<'EOF'
-          - **linux**: `.flatpak` (`flatpak install --user flipflop-*.flatpak`), `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), `.pkg.tar.zst` (Arch, or `flipflop-bin` from the AUR), `.AppImage` (any distro, needs FUSE: or run it with `--appimage-extract-and-run`; `--install-desktop-entry` adds it to the menu) or `.tar.gz` (unpack and run `flipflop/bin/flipflop-gui`). Bluetooth needs BlueZ.
-          - **windows**: the `-setup-` `.exe` (for you only without admin rights, or for everybody), or extract the `.zip` and run `flipflop\flipflop.exe`. Unsigned: SmartScreen asks "Run anyway".
-          - **macos**: Apple Silicon `.dmg`, unsigned: first launch right-click > Open, or `xattr -dr com.apple.quarantine /Applications/flipflop.app`.
-          - **android**: the `.apk` (Android 8+), or from [Zapstore](https://zapstore.dev). Allow installing from unknown sources.
-          EOF
-          gh release create "$TAG" --verify-tag --generate-notes --notes-file "$NOTES"
+          FLAT=$(mktemp -d); cp -v -r dist/*/* "$FLAT"/
+          gh release create "$TAG" --verify-tag \
+            --notes "[How to install](https://github.com/$GH_REPO/blob/$TAG/README.md#install)"
           gh release upload "$TAG" "$FLAT"/* --clobber
 
   # Pushes the PKGBUILD of flipflop-bin to the AUR. Needs AUR_SSH_PRIVATE_KEY: the private half of an SSH key added to
