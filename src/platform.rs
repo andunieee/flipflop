@@ -202,6 +202,18 @@ mod android {
         call_string("openFile", path);
     }
 
+    /// Show a folder in the system's file manager.
+    pub fn open_folder(path: &str) {
+        call_string("openFolder", path);
+    }
+
+    /// Show the folder a file or folder is in. Android cannot point at the file itself there.
+    pub fn show_in_folder(path: &str) {
+        if let Some(dir) = std::path::Path::new(path).parent() {
+            open_folder(&dir.to_string_lossy());
+        }
+    }
+
     /// Ask the Activity to show a system picker; `kind` is "file", "media" or "music". The chosen files arrive
     /// as [`ActivityEvent::FilePicked`].
     pub fn pick_files(kind: &str) {
@@ -673,6 +685,42 @@ mod desktop {
 
     pub fn open_file(path: &str) {
         open_url(path);
+    }
+
+    pub fn open_folder(path: &str) {
+        open_url(path);
+    }
+
+    /// Show the folder a file or folder is in, with it selected where the file manager can be asked
+    /// to (Windows and macOS).
+    pub fn show_in_folder(path: &str) {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            // Explorer parses its own command line: the path must be quoted after the comma.
+            match std::process::Command::new("explorer")
+                .raw_arg(format!("/select,\"{path}\""))
+                .spawn()
+            {
+                Ok(_) => return,
+                Err(err) => tracing::warn!("could not show {path} in Explorer: {err}"),
+            }
+        }
+        #[cfg(target_os = "macos")]
+        match std::process::Command::new("open")
+            .arg("-R")
+            .arg(path)
+            .spawn()
+        {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+                return;
+            }
+            Err(err) => tracing::warn!("could not show {path} in Finder: {err}"),
+        }
+        if let Some(dir) = std::path::Path::new(path).parent() {
+            open_url(&dir.to_string_lossy());
+        }
     }
 }
 

@@ -291,6 +291,8 @@ impl Component for FileCard {
         };
         let saved_to = f.saved_to.as_ref().map(|p| p.display().to_string());
         let can_host = !f.mine && f.have && !f.stopped && !f.hosting && saved_to.is_some();
+        // Where we saved someone else's file, to find it next to the others in the file manager.
+        let reveal = saved_to.clone().filter(|_| !f.mine);
         let hosting = f.hosting && !f.stopped;
         let can_stop = f.mine && !f.stopped && !f.preparing;
         // Who got it: a badge while it is offered, then part of the details.
@@ -344,6 +346,7 @@ impl Component for FileCard {
             || f.can_hold
             || can_download
             || can_host
+            || reveal.is_some()
             || hosting
             || can_stop
             || f.can_reoffer;
@@ -361,10 +364,15 @@ impl Component for FileCard {
         let menu_remove = remove.clone();
 
         // Our copy, wherever it came from, opens from its picture and its name.
+        let is_folder = f.kind == "folder";
         let open = |el: Rect| match saved_to.clone() {
-            Some(path) => el
-                .cursor(CursorIcon::Pointer)
-                .on_press(move |_| flipflop::platform::open_file(&path)),
+            Some(path) => el.cursor(CursorIcon::Pointer).on_press(move |_| {
+                if is_folder {
+                    flipflop::platform::open_folder(&path)
+                } else {
+                    flipflop::platform::open_file(&path)
+                }
+            }),
             None => el,
         };
         let (tint, ink) = if f.stopped {
@@ -534,6 +542,15 @@ impl Component for FileCard {
                                         Btn::secondary("Host it too")
                                             .icon(Icon::Share)
                                             .on_press(act(|core, gid, id| core.host_file(gid, id))),
+                                    )
+                                })
+                                .map(reveal, |el, path| {
+                                    el.child(
+                                        Btn::secondary("Show in folder")
+                                            .icon(Icon::Folder)
+                                            .on_press(move |_| {
+                                                flipflop::platform::show_in_folder(&path)
+                                            }),
                                     )
                                 })
                                 .maybe(hosting, |el| {

@@ -1,6 +1,7 @@
 package dev.flipflop.app;
 
 import android.Manifest;
+import android.app.DownloadManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -32,6 +33,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
@@ -738,6 +740,35 @@ public class FlipflopActivity extends android.app.NativeActivity {
                 startActivity(Intent.createChooser(view, null));
             } catch (Exception e) {
                 Log.w(TAG, "could not open " + path, e);
+            }
+        });
+    }
+
+    /**
+     * Called from Rust: show a folder in the public storage (where downloads end up) in the Files app.
+     * Without one that takes folders, the system's list of downloads, which has them all.
+     */
+    public void openFolder(String path) {
+        runOnUiThread(() -> {
+            String root = Environment.getExternalStorageDirectory().getAbsolutePath() + "/";
+            if (!path.startsWith(root)) {
+                Log.w(TAG, "no file manager can show " + path);
+                return;
+            }
+            Uri uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+                    "primary:" + path.substring(root.length()));
+            Intent view = new Intent(Intent.ACTION_VIEW);
+            view.setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR);
+            try {
+                startActivity(view);
+                return;
+            } catch (Exception e) {
+                Log.w(TAG, "could not show " + path, e);
+            }
+            try {
+                startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+            } catch (Exception e) {
+                Log.w(TAG, "could not show the downloads", e);
             }
         });
     }
