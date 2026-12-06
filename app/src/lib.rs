@@ -1,6 +1,8 @@
 //! flipflop's UI (Freya) over the node in the `flipflop` crate: the desktop app and the Android app.
 
 mod backend;
+#[cfg(target_os = "android")]
+mod fonts;
 mod group;
 mod hyper;
 mod icons;
@@ -240,12 +242,20 @@ fn android_main(droid_app: winit::platform::android::activity::AndroidApp) {
     });
     let _guard = rt.enter();
 
+    let config = droid_app.config();
+    let locale = config.language().map(|lang| {
+        config
+            .country()
+            .map_or(lang.clone(), |c| format!("{lang}-{c}"))
+    });
     let event_loop = EventLoop::builder()
         .with_android_app(droid_app.clone())
         .build()
         .expect("Failed to build event loop");
     launch(
         launch_app(backend.clone(), |w| w)
+            .with_fallback_font(fonts::CJK_FAMILY)
+            .with_plugin(fonts::CjkFontPlugin { locale })
             .with_plugin(AndroidPlugin::new(droid_app))
             .with_event_loop(event_loop),
     )
