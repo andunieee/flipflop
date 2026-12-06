@@ -55,10 +55,15 @@ pub enum Msg {
     Music(MusicState),
     /// Something the Android IME sent to the focused field (the scratchpad).
     Ime(crate::model::Ime),
+    /// A newer release is out (its version), or no longer known to be.
+    Update(Option<String>),
 }
 
 /// A webcam preview frame: width, height, RGBA.
 pub type Frame = Option<(u32, u32, bytes::Bytes)>;
+
+/// How often to look for a newer release, while that is on.
+const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// How long typing in a field must pause before what was typed is saved.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_millis(400);
@@ -90,6 +95,10 @@ struct Inner {
     #[cfg(not(target_os = "android"))]
     scanner: Mutex<Option<crate::scan::Scanner>>,
     music: Music,
+    /// Looking for a newer release (see [`Backend::set_update_check`]).
+    update_check: Mutex<Option<tokio::task::AbortHandle>>,
+    /// The newer release found, for a UI that attaches later.
+    update: Mutex<Option<String>>,
 }
 
 #[derive(Clone)]
@@ -117,7 +126,12 @@ impl Backend {
             #[cfg(not(target_os = "android"))]
             scanner: Mutex::default(),
             music: Music::default(),
+            update_check: Mutex::default(),
+            update: Mutex::default(),
         }));
+        if backend.update_check() {
+            backend.set_update_check(true);
+        }
         // On Android the Bluetooth stack delivers its callbacks through the Java main thread, which
         // must stay free to run them, so nothing here waits on it.
         let this = backend.clone();
@@ -211,6 +225,7 @@ impl Backend {
             let _ = tx.send(Msg::BleStatus(ble));
         }
         let _ = tx.send(Msg::Music(self.0.music.state()));
+        let _ = tx.send(Msg::Update(self.0.update.lock().unwrap().clone()));
         for msg in std::mem::take(&mut *self.0.held.lock().unwrap()) {
             let _ = tx.send(msg);
         }
@@ -269,6 +284,47 @@ impl Backend {
 
     pub fn core(&self) -> Option<Core> {
         self.0.core.get().cloned()
+    }
+
+    /// Whether to look for newer releases; kept in the data dir, off unless turned on.
+    pub fn update_check(&self) -> bool {
+        std::fs::read_to_string(self.0.data_dir.join("update-check"))
+            .is_ok_and(|s| s.trim() == "on")
+    }
+
+    /// Look for a newer release now and every few hours after, or stop looking.
+    pub fn set_update_check(&self, on: bool) {
+        let _ = std::fs::write(
+            self.0.data_dir.join("update-check"),
+            if on { "on" } else { "off" },
+        );
+        let mut task = self.0.update_check.lock().unwrap();
+        if let Some(task) = task.take() {
+            task.abort();
+        }
+        if !on {
+            *self.0.update.lock().unwrap() = None;
+            self.send(Msg::Update(None));
+            return;
+        }
+        let this = self.clone();
+        *task = Some(
+            self.0
+                .rt
+                .spawn(async move {
+                    loop {
+                        match flipflop::update::newer_release().await {
+                            Ok(newer) => {
+                                *this.0.update.lock().unwrap() = newer.clone();
+                                this.send(Msg::Update(newer));
+                            }
+                            Err(err) => tracing::warn!("update check: {err:#}"),
+                        }
+                        tokio::time::sleep(UPDATE_CHECK_EVERY).await;
+                    }
+                })
+                .abort_handle(),
+        );
     }
 
     pub fn data_dir(&self) -> &std::path::Path {

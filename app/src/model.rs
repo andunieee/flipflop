@@ -32,6 +32,8 @@ pub struct Model {
     pub home: Vec<Unseen>,
     /// What is moving, in every group (Home).
     pub transfers: Vec<TransferItem>,
+    /// A newer release of the app is out: its version (Home).
+    pub update: Option<String>,
     /// What the Android IME sent to the scratchpad, waiting to be applied.
     pub ime: Vec<Ime>,
 }
@@ -129,9 +131,10 @@ impl Model {
         format!("{online}/{joined} members online")
     }
 
-    /// The count on Home: news, invites and pair requests.
+    /// The count on Home: news, invites, pair requests and a newer release.
     pub fn home_badge(&self) -> usize {
         self.home.len()
+            + usize::from(self.update.is_some())
             + self.groups.invites.len()
             + self.peers.iter().filter(|p| pair_request(p)).count()
     }

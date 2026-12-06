@@ -4,7 +4,7 @@
 //! so one copy serves every group) and serves it to the others in turn. An app comes from a file, a
 //! link, or another of our groups.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result, bail};
 
@@ -89,19 +89,7 @@ impl Core {
         if !matches!(url.scheme(), "http" | "https") {
             bail!("only http and https links can be downloaded");
         }
-        let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()?
-        .with_root_certificates(rustls::RootCertStore {
-            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-        })
-        .with_no_client_auth();
-        let client = reqwest::Client::builder()
-            .tls_backend_preconfigured(tls)
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(120))
-            .build()?;
+        let client = crate::update::client(Duration::from_secs(120))?;
         let mut response = client
             .get(url.clone())
             .send()

@@ -161,6 +161,7 @@ fn apply(
         Msg::Shared { text, files } => nav.ui.write().share = Some(Share::Shared { text, files }),
         Msg::Music(state) => music.set_if_modified(state),
         Msg::Ime(event) => station.write_channel(Channel::Ime).ime.push(event),
+        Msg::Update(version) => station.write_channel(Channel::Home).update = version,
         Msg::Insets { insets, keyboard } => {
             let mut m = station.write_channel(Channel::Me);
             m.insets = insets;

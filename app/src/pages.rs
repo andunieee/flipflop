@@ -178,6 +178,34 @@ fn home_card(item: &Unseen, nav: Nav) -> Element {
         .into_element()
 }
 
+/// A newer release is out: opens the releases page.
+fn update_card(version: &str) -> Element {
+    let (c, d) = look();
+    ClickCard::new(|_| flipflop::platform::open_url(flipflop::update::RELEASES_PAGE))
+        .key("update")
+        .child(card_row(
+            rect()
+                .width(Size::flex(1.))
+                .spacing(2.)
+                .child(txt(
+                    format!("FlipFlop {version} is out"),
+                    d.font_lg(),
+                    c.text_strong,
+                    650,
+                ))
+                .child(txt(
+                    format!(
+                        "You have {}. See what is new and download it.",
+                        flipflop::VERSION
+                    ),
+                    d.font_sm(),
+                    c.text,
+                    400,
+                )),
+        ))
+        .into_element()
+}
+
 /// A file moving (or waiting its turn): its progress, opening the group's files.
 fn transfer_card(t: &TransferItem, detail: String, nav: Nav, key: String) -> Element {
     let (c, d) = look();
@@ -248,6 +276,7 @@ impl Component for HomePage {
 
         let has_news = m.news().next().is_some();
         let mut items: Vec<Element> = vec![];
+        items.extend(m.update.as_deref().map(update_card));
         items.extend(
             m.peers
                 .iter()
@@ -738,7 +767,10 @@ impl Component for SettingsPage {
                 m.ble_status.clone(),
             )
         };
-        let theme = nav.ui.read().theme.clone();
+        let (theme, update_check) = {
+            let ui = nav.ui.read();
+            (ui.theme.clone(), ui.update_check)
+        };
         let section = |title: &str| txt(title, d.font_md(), c.text_strong, 650);
         let theme_nav = nav.clone();
         scroll_page(vec![
@@ -787,6 +819,12 @@ impl Component for SettingsPage {
                     card_body(Dim::SPACE2)
                         .child(section("About"))
                         .child(meta_row("Version", flipflop::VERSION))
+                        .child(ToggleRow::new(
+                            "Tell me about new versions",
+                            "Looks for a newer release on GitHub every few hours, and shows it on Home.",
+                            update_check,
+                            move |on| nav.set_update_check(on),
+                        ))
                         .child(meta_row(
                             "Platform",
                             format!("{} · {}", std::env::consts::OS, std::env::consts::ARCH),

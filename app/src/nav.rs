@@ -131,6 +131,8 @@ pub struct Ui {
     pub theme: String,
     /// Desktop sidebar width, kept in the data dir once a drag ends.
     pub sidebar_width: f32,
+    /// Look for newer releases (see [`Backend::set_update_check`]).
+    pub update_check: bool,
 }
 
 pub const SIDEBAR_MIN_WIDTH: f32 = 180.;
@@ -165,6 +167,7 @@ impl Ui {
             sidebar_width: read("sidebar-width")
                 .parse::<f32>()
                 .map_or(240., |w| w.clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH)),
+            update_check: backend.update_check(),
         }
     }
 
@@ -394,6 +397,11 @@ impl Nav {
     pub fn set_theme(mut self, theme: &str) {
         self.ui.write().theme = theme.into();
         let _ = std::fs::write(self.backend().data_dir().join("theme"), theme);
+    }
+
+    pub fn set_update_check(mut self, on: bool) {
+        self.ui.write().update_check = on;
+        self.backend().set_update_check(on);
     }
 
     pub fn save_sidebar_width(&self) {
