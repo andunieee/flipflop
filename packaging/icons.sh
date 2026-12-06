@@ -27,8 +27,20 @@ for s in 16 24 32 48 64 128 256 512; do rounded $s "$out/$s.png"; done
 # Windows .ico (installer, exe, shortcuts)
 magick "$out/16.png" "$out/24.png" "$out/32.png" "$out/48.png" "$out/64.png" "$out/128.png" "$out/256.png" packaging/windows/flipflop.ico
 
-# macOS .icns (ImageMagick writes it; iconutil is not needed)
-magick "$out/16.png" "$out/32.png" "$out/64.png" "$out/128.png" "$out/256.png" "$out/512.png" packaging/macos/flipflop.icns
+# macOS .icns: ImageMagick writes only the first image as a plain PNG, which macOS ignores, so the PNGs are put
+# together here ("icns", total length, then each one as its type, its length and the PNG; @2x types reuse the
+# bigger sizes). iconutil is not needed.
+python3 - "$out" packaging/macos/flipflop.icns <<'PY'
+import struct, sys
+out, dest = sys.argv[1:]
+types = [("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256), ("ic09", 512),
+         ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512)]
+body = b""
+for t, s in types:
+    png = open(f"{out}/{s}.png", "rb").read()
+    body += t.encode() + struct.pack(">I", 8 + len(png)) + png
+open(dest, "wb").write(b"icns" + struct.pack(">I", 8 + len(body)) + body)
+PY
 
 # the logo inside the app
 rounded 256 app/icons/logo.png

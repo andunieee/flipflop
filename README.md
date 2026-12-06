@@ -173,7 +173,7 @@ curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/lat
 
 Android 8+.
 
-**Zapstore**: install [Zapstore](https://zapstore.dev) and search for flipflop. It keeps the app up to date.
+**Zapstore**: install [Zapstore](https://zapstore.dev) and get [flipflop there](https://zapstore.dev/apps/dev.flipflop.app). It keeps the app up to date.
 
 **Manually**: download the `.apk`, open it and allow installing from this source.
 
@@ -219,7 +219,7 @@ On macOS and Windows the packages are not code-signed or notarized. To do so, `c
 
 ### Icons
 
-Every icon comes from `assets/top.png` and is committed: the Linux hicolor PNGs (`packaging/icons`), `packaging/windows/flipflop.ico`, `packaging/macos/flipflop.icns`, the Android launcher icons (`android/app/src/main/res`, adaptive) and the logo in the app (`app/icons/logo.png`) and on the guest page. After changing the artwork run `packaging/icons.sh` (needs ImageMagick 7). `assets/side.png` is the banner above. The `.desktop` file and AppStream metadata for Linux are in `packaging/linux/`.
+Every icon comes from `assets/top.png` and is committed: the Linux hicolor PNGs (`packaging/icons`), `packaging/windows/flipflop.ico`, `packaging/macos/flipflop.icns`, the Android launcher icons (`android/app/src/main/res`, adaptive) and the logo in the app (`app/icons/logo.png`) and on the guest page. After changing the artwork run `packaging/icons.sh` (needs ImageMagick 7 and Python 3). `assets/side.png` is the banner above. The `.desktop` file and AppStream metadata for Linux are in `packaging/linux/`.
 
 ## Run
 
