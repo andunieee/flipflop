@@ -98,11 +98,7 @@ curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/lat
 curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.rpm')" -o /tmp/flipflop.rpm && sudo dnf install /tmp/flipflop.rpm
 ```
 
-**Arch**, from the [AUR](https://aur.archlinux.org/packages/flipflop-bin) with your AUR helper:
-```
-yay -S flipflop-bin
-```
-or the `.pkg.tar.zst` from the release:
+**Arch**, `.pkg.tar.zst`:
 ```
 curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.pkg\.tar\.zst"' | tr -d '"')" -o /tmp/flipflop.pkg.tar.zst && sudo pacman -U /tmp/flipflop.pkg.tar.zst
 ```

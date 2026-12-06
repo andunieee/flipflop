@@ -623,14 +623,13 @@ footer {
             <span class="tag">.flatpak</span>
             <span class="tag">.deb</span>
             <span class="tag">.rpm</span>
-            <span class="tag">AUR (flipflop-bin)</span>
+            <span class="tag">.pkg.tar.zst</span>
             <span class="tag">.AppImage</span>
             <span class="tag">.tar.gz</span>
           </div>
         </div>
         <div class="install-links">
           <button class="btn btn-primary btn-sm" type="button" data-dialog="install-linux">Linux instructions</button>
-          <a class="btn btn-secondary btn-sm" href="https://aur.archlinux.org/packages/flipflop-bin" target="_blank" rel="noopener">AUR</a>
         </div>
       </div>
 
@@ -693,9 +692,7 @@ flipflop guest new --uploads                 # open a browser guest link</code><
     <p>The <code>.rpm</code>:</p>
     <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.rpm')" -o /tmp/flipflop.rpm &amp;&amp; sudo dnf install /tmp/flipflop.rpm</code></pre><button class="copy-btn" type="button">Copy</button></div>
     <h4>Arch</h4>
-    <p>From the <a href="https://aur.archlinux.org/packages/flipflop-bin" target="_blank" rel="noopener">AUR</a> with your AUR helper:</p>
-    <div class="cmd"><pre><code>yay -S flipflop-bin</code></pre><button class="copy-btn" type="button">Copy</button></div>
-    <p>or the <code>.pkg.tar.zst</code> from the release:</p>
+    <p>The <code>.pkg.tar.zst</code>:</p>
     <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.pkg\.tar\.zst"' | tr -d '"')" -o /tmp/flipflop.pkg.tar.zst &amp;&amp; sudo pacman -U /tmp/flipflop.pkg.tar.zst</code></pre><button class="copy-btn" type="button">Copy</button></div>
     <h4>AppImage</h4>
     <p>Saves it to <code>~/.local/bin</code> and runs it with <code>--install-desktop-entry</code>, which adds flipflop to the application menu for your user:</p>
