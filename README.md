@@ -103,6 +103,11 @@ curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/lat
 curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.pkg\.tar\.zst"' | tr -d '"')" -o /tmp/flipflop.pkg.tar.zst && sudo pacman -U /tmp/flipflop.pkg.tar.zst
 ```
 
+**naml** (any distro), with [naml](https://andunieee.github.io/naml/) installed: it installs the AppImage for your user, adds flipflop to the application menu and keeps it up to date (`naml update`):
+```
+naml install github.com/andunieee/flipflop
+```
+
 **AppImage**, saves it to `~/.local/bin` and runs it with `--install-desktop-entry`, which adds flipflop to the application menu for your user:
 ```
 mkdir -p ~/.local/bin && curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.AppImage')" -o ~/.local/bin/flipflop.AppImage && chmod +x ~/.local/bin/flipflop.AppImage && ~/.local/bin/flipflop.AppImage --install-desktop-entry

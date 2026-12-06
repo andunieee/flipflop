@@ -624,6 +624,7 @@ footer {
             <span class="tag">.deb</span>
             <span class="tag">.rpm</span>
             <span class="tag">.pkg.tar.zst</span>
+            <span class="tag">naml</span>
             <span class="tag">.AppImage</span>
             <span class="tag">.tar.gz</span>
           </div>
@@ -695,6 +696,9 @@ flipflop guest new --uploads                 # open a browser guest link</code><
     <h4>Arch</h4>
     <p>The <code>.pkg.tar.zst</code>:</p>
     <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.pkg\.tar\.zst"' | tr -d '"')" -o /tmp/flipflop.pkg.tar.zst &amp;&amp; sudo pacman -U /tmp/flipflop.pkg.tar.zst</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>naml (any distro)</h4>
+    <p>With <a href="https://andunieee.github.io/naml/" target="_blank" rel="noopener">naml</a> installed: it installs the AppImage for your user, adds flipflop to the application menu and keeps it up to date (<code>naml update</code>):</p>
+    <div class="cmd"><pre><code>naml install github.com/andunieee/flipflop</code></pre><button class="copy-btn" type="button">Copy</button></div>
     <h4>AppImage</h4>
     <p>Saves it to <code>~/.local/bin</code> and runs it with <code>--install-desktop-entry</code>, which adds flipflop to the application menu for your user:</p>
     <div class="cmd"><pre><code>mkdir -p ~/.local/bin &amp;&amp; curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.AppImage')" -o ~/.local/bin/flipflop.AppImage &amp;&amp; chmod +x ~/.local/bin/flipflop.AppImage &amp;&amp; ~/.local/bin/flipflop.AppImage --install-desktop-entry</code></pre><button class="copy-btn" type="button">Copy</button></div>
