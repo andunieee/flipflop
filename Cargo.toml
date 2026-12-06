@@ -60,6 +60,8 @@ iroh-ble-transport = "0.5.1-beta.7"
 [target.'cfg(target_os = "linux")'.dependencies]
 bluer = { version = "0.17", features = ["bluetoothd"] }
 futures = "0.3"
+# The clipboard on Wayland, through the app window's connection (see platform.rs).
+smithay-clipboard = "0.7"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

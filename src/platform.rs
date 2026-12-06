@@ -582,6 +582,29 @@ mod desktop {
     // The clipboard must outlive the copy on Linux, or the text disappears with it.
     static CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
 
+    // On Wayland the clipboard goes through the window's own connection: arboard only knows the
+    // data-control protocol, which GNOME lacks, and falls back to X11 there.
+    #[cfg(target_os = "linux")]
+    static WAYLAND: Mutex<Option<smithay_clipboard::Clipboard>> = Mutex::new(None);
+
+    /// Use the Wayland clipboard of the window's connection; `None` when the window goes away.
+    ///
+    /// # Safety
+    ///
+    /// `display` must be a valid `wl_display` pointer until this is called again with `None`.
+    #[cfg(target_os = "linux")]
+    pub unsafe fn set_wayland_display(display: Option<std::ptr::NonNull<std::ffi::c_void>>) {
+        let clipboard = display.map(|d| unsafe { smithay_clipboard::Clipboard::new(d.as_ptr()) });
+        if let Ok(mut guard) = WAYLAND.lock() {
+            *guard = clipboard;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn with_wayland<R>(f: impl FnOnce(&smithay_clipboard::Clipboard) -> R) -> Option<R> {
+        WAYLAND.lock().ok()?.as_ref().map(f)
+    }
+
     fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> Option<R>) -> Option<R> {
         let mut guard = CLIPBOARD.lock().ok()?;
         if guard.is_none() {
@@ -593,15 +616,27 @@ mod desktop {
     }
 
     pub fn copy_text(text: &str) {
+        #[cfg(target_os = "linux")]
+        if with_wayland(|c| c.store(text)).is_some() {
+            return;
+        }
         with_clipboard(|c| c.set_text(text.to_owned()).ok());
     }
 
     pub fn paste_text() -> String {
+        #[cfg(target_os = "linux")]
+        if let Some(text) = with_wayland(|c| c.load().unwrap_or_default()) {
+            return text;
+        }
         with_clipboard(|c| c.get_text().ok()).unwrap_or_default()
     }
 
     /// Select-to-copy: put `text` in the PRIMARY selection, which middle-click pastes. Linux only.
     pub fn copy_primary(text: &str) {
+        #[cfg(target_os = "linux")]
+        if with_wayland(|c| c.store_primary(text)).is_some() {
+            return;
+        }
         #[cfg(target_os = "linux")]
         with_clipboard(|c| {
             use arboard::{LinuxClipboardKind, SetExtLinux};
@@ -616,6 +651,10 @@ mod desktop {
 
     /// The PRIMARY selection (what middle-click pastes); empty off Linux.
     pub fn paste_primary() -> String {
+        #[cfg(target_os = "linux")]
+        if let Some(text) = with_wayland(|c| c.load_primary().unwrap_or_default()) {
+            return text;
+        }
         #[cfg(target_os = "linux")]
         return with_clipboard(|c| {
             use arboard::{GetExtLinux, LinuxClipboardKind};

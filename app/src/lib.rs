@@ -18,6 +18,8 @@ mod player;
 mod scan;
 mod shell;
 mod theme;
+#[cfg(target_os = "linux")]
+mod wayland;
 mod widgets;
 
 use flipflop::core::Event;
@@ -218,7 +220,11 @@ pub fn launch_app(
     backend: Backend,
     config: impl FnOnce(WindowConfig) -> WindowConfig,
 ) -> LaunchConfig {
-    LaunchConfig::new().with_window(config(WindowConfig::new(app).with_root_context(backend)))
+    let launch =
+        LaunchConfig::new().with_window(config(WindowConfig::new(app).with_root_context(backend)));
+    #[cfg(target_os = "linux")]
+    let launch = launch.with_plugin(wayland::WaylandClipboardPlugin);
+    launch
 }
 
 #[cfg(target_os = "android")]
