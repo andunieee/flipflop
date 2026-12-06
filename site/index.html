@@ -381,6 +381,68 @@ pre {
   color: var(--text-strong);
 }
 
+button.btn { font-family: inherit; line-height: inherit; }
+
+/* Install instructions */
+dialog.install-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+dialog.install-dialog::backdrop {
+  background: rgba(10, 19, 28, 0.55);
+}
+.dialog-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.dialog-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--text-strong);
+}
+.dialog-body {
+  padding: 4px 20px 20px;
+  font-size: 0.93rem;
+}
+.dialog-body h4 {
+  margin: 20px 0 4px;
+  font-size: 1rem;
+  color: var(--text-strong);
+}
+.dialog-body p { margin: 0 0 10px; }
+.dialog-body code {
+  font: 0.86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.cmd { position: relative; margin-bottom: 10px; }
+.cmd pre { padding-right: 76px; }
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.copy-btn:hover { background: var(--accent-soft); }
+
 /* Footer */
 footer {
   border-top: 1px solid var(--border);
@@ -427,7 +489,7 @@ footer {
     </p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#install">Install FlipFlop</a>
-      <a class="btn btn-secondary" href="https://zapstore.dev" target="_blank" rel="noopener">Get on Zapstore</a>
+      <a class="btn btn-secondary" href="https://zapstore.dev/apps/dev.flipflop.app" target="_blank" rel="noopener">Get on Zapstore</a>
       <a class="btn btn-secondary" href="https://github.com/andunieee/flipflop" target="_blank" rel="noopener">Source &amp; Docs</a>
     </div>
     <div class="platforms">Available for Linux, Android, Windows and macOS · Written in Rust</div>
@@ -534,7 +596,7 @@ footer {
     <div class="section-head">
       <span class="overline">Get started</span>
       <h2>Install FlipFlop</h2>
-      <p>Download a prebuilt package from the latest release or install via your platform's store and package manager. See the <a href="https://github.com/andunieee/flipflop#install" target="_blank" rel="noopener">GitHub README</a> for one-line terminal commands and full instructions.</p>
+      <p>Download a prebuilt package from the latest release or install via your platform's store and package manager. Each platform's instructions have one-line terminal commands that download the latest release.</p>
     </div>
 
     <div class="install-grid">
@@ -548,7 +610,7 @@ footer {
           </div>
         </div>
         <div class="install-links">
-          <a class="btn btn-primary btn-sm" href="https://zapstore.dev" target="_blank" rel="noopener">Zapstore</a>
+          <a class="btn btn-primary btn-sm" href="https://zapstore.dev/apps/dev.flipflop.app" target="_blank" rel="noopener">Zapstore</a>
           <a class="btn btn-secondary btn-sm" href="https://github.com/andunieee/flipflop/releases/latest" target="_blank" rel="noopener">Download APK</a>
         </div>
       </div>
@@ -567,7 +629,7 @@ footer {
           </div>
         </div>
         <div class="install-links">
-          <a class="btn btn-primary btn-sm" href="https://github.com/andunieee/flipflop#install" target="_blank" rel="noopener">Linux instructions</a>
+          <button class="btn btn-primary btn-sm" type="button" data-dialog="install-linux">Linux instructions</button>
           <a class="btn btn-secondary btn-sm" href="https://aur.archlinux.org/packages/flipflop-bin" target="_blank" rel="noopener">AUR</a>
         </div>
       </div>
@@ -583,7 +645,7 @@ footer {
         </div>
         <div class="install-links">
           <a class="btn btn-primary btn-sm" href="https://github.com/andunieee/flipflop/releases/latest" target="_blank" rel="noopener">Latest release</a>
-          <a class="btn btn-secondary btn-sm" href="https://github.com/andunieee/flipflop#install" target="_blank" rel="noopener">PowerShell one-liner</a>
+          <button class="btn btn-secondary btn-sm" type="button" data-dialog="install-windows">PowerShell one-liner</button>
         </div>
       </div>
 
@@ -597,7 +659,7 @@ footer {
         </div>
         <div class="install-links">
           <a class="btn btn-primary btn-sm" href="https://github.com/andunieee/flipflop/releases/latest" target="_blank" rel="noopener">Latest release</a>
-          <a class="btn btn-secondary btn-sm" href="https://github.com/andunieee/flipflop#install" target="_blank" rel="noopener">macOS instructions</a>
+          <button class="btn btn-secondary btn-sm" type="button" data-dialog="install-macos">macOS instructions</button>
         </div>
       </div>
     </div>
@@ -615,13 +677,93 @@ flipflop guest new --uploads                 # open a browser guest link</code><
   </section>
 </main>
 
+<dialog class="install-dialog" id="install-linux">
+  <div class="dialog-head">
+    <h3>Install on Linux</h3>
+    <form method="dialog"><button class="btn btn-secondary btn-sm">Close</button></form>
+  </div>
+  <div class="dialog-body">
+    <h4>Flatpak (any distro)</h4>
+    <p>The <code>.flatpak</code>, installed for your user. It keeps its identity in <code>~/.local/share/flipflop</code>, like the command line client, and <code>flipflop gui</code> finds it:</p>
+    <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.flatpak')" -o /tmp/flipflop.flatpak &amp;&amp; flatpak install --user -y /tmp/flipflop.flatpak</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>Debian / Ubuntu</h4>
+    <p>The <code>.deb</code>:</p>
+    <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.deb')" -o /tmp/flipflop.deb &amp;&amp; sudo apt install /tmp/flipflop.deb</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>Fedora / openSUSE</h4>
+    <p>The <code>.rpm</code>:</p>
+    <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.rpm')" -o /tmp/flipflop.rpm &amp;&amp; sudo dnf install /tmp/flipflop.rpm</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>Arch</h4>
+    <p>From the <a href="https://aur.archlinux.org/packages/flipflop-bin" target="_blank" rel="noopener">AUR</a> with your AUR helper:</p>
+    <div class="cmd"><pre><code>yay -S flipflop-bin</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <p>or the <code>.pkg.tar.zst</code> from the release:</p>
+    <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.pkg\.tar\.zst"' | tr -d '"')" -o /tmp/flipflop.pkg.tar.zst &amp;&amp; sudo pacman -U /tmp/flipflop.pkg.tar.zst</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>AppImage</h4>
+    <p>Saves it to <code>~/.local/bin</code> and runs it with <code>--install-desktop-entry</code>, which adds flipflop to the application menu for your user:</p>
+    <div class="cmd"><pre><code>mkdir -p ~/.local/bin &amp;&amp; curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.AppImage')" -o ~/.local/bin/flipflop.AppImage &amp;&amp; chmod +x ~/.local/bin/flipflop.AppImage &amp;&amp; ~/.local/bin/flipflop.AppImage --install-desktop-entry</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <p>It needs FUSE (otherwise run it with <code>--appimage-extract-and-run</code>).</p>
+    <h4>Portable (.tar.gz)</h4>
+    <p>Unpacks it to <code>~/.local/lib/flipflop</code>, puts <code>flipflop-gui</code> in <code>~/.local/bin</code> and adds it to the menu with the same flag:</p>
+    <div class="cmd"><pre><code>mkdir -p ~/.local/lib ~/.local/bin &amp;&amp; curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*linux-x86_64[^"]*\.tar\.gz')" | tar -xz -C ~/.local/lib &amp;&amp; ln -sf ~/.local/lib/flipflop/bin/flipflop-gui ~/.local/bin/ &amp;&amp; ~/.local/bin/flipflop-gui --install-desktop-entry</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <p>Bluetooth needs BlueZ (<code>bluetoothd</code>) and libdbus.</p>
+  </div>
+</dialog>
+
+<dialog class="install-dialog" id="install-windows">
+  <div class="dialog-head">
+    <h3>Install on Windows</h3>
+    <form method="dialog"><button class="btn btn-secondary btn-sm">Close</button></form>
+  </div>
+  <div class="dialog-body">
+    <h4>Manually</h4>
+    <p>Download the <code>windows-x64-setup-</code> <code>.exe</code> from the <a href="https://github.com/andunieee/flipflop/releases/latest" target="_blank" rel="noopener">latest release</a> and run it. It asks whether to install for you only (no admin rights) or for everybody, where to, and whether to add a desktop shortcut; it adds a Start menu entry and an uninstaller, and offers to start the app when done. It replaces an install from the older <code>.msi</code>.</p>
+    <h4>PowerShell</h4>
+    <p>Does the same: downloads the installer and runs it. Works from PowerShell 3 (Windows 7 with WMF 3+) on; the first line turns on TLS 1.2, which GitHub requires and older Windows doesn't use by default.</p>
+    <div class="cmd"><pre><code>[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/andunieee/flipflop/releases/latest
+$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-setup-v.*\.exe$' } | Select-Object -First 1)
+$f = Join-Path $env:TEMP 'flipflop-setup.exe'
+Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $f
+Start-Process $f</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <h4>No installer (PowerShell)</h4>
+    <p>Downloads the <code>.zip</code> and unzips it to <code>%LOCALAPPDATA%\flipflop</code> (where <code>flipflop gui</code> looks for it). No Start menu entry. Without <code>Expand-Archive</code> (before PowerShell 5) it unzips with the Windows shell.</p>
+    <div class="cmd"><pre><code>[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/andunieee/flipflop/releases/latest
+$u = [string]($r.assets | ForEach-Object { $_.browser_download_url } | Where-Object { $_ -match 'windows-x64-v.*\.zip$' } | Select-Object -First 1)
+$f = Join-Path $env:TEMP 'flipflop.zip'
+Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $f
+if (Get-Command Expand-Archive -ErrorAction SilentlyContinue) {
+    Expand-Archive -Force -Path $f -DestinationPath $env:LOCALAPPDATA
+} else {
+    $sh = New-Object -ComObject Shell.Application
+    $sh.Namespace($env:LOCALAPPDATA).CopyHere($sh.Namespace($f).Items(), 0x14)
+}
+&amp; (Join-Path $env:LOCALAPPDATA 'flipflop\flipflop.exe')</code></pre><button class="copy-btn" type="button">Copy</button></div>
+    <p>The app is unsigned, so SmartScreen shows "Windows protected your PC": More info → Run anyway.</p>
+  </div>
+</dialog>
+
+<dialog class="install-dialog" id="install-macos">
+  <div class="dialog-head">
+    <h3>Install on macOS</h3>
+    <form method="dialog"><button class="btn btn-secondary btn-sm">Close</button></form>
+  </div>
+  <div class="dialog-body">
+    <p>Apple Silicon only, and the app is unsigned.</p>
+    <h4>Manually</h4>
+    <p>Open the <code>macos-arm64</code> <code>.dmg</code> from the <a href="https://github.com/andunieee/flipflop/releases/latest" target="_blank" rel="noopener">latest release</a> and drag flipflop to Applications. On first launch right-click it and choose Open, or run <code>xattr -dr com.apple.quarantine /Applications/flipflop.app</code>.</p>
+    <h4>One-liner (Terminal)</h4>
+    <p>Copies the app out of the <code>.dmg</code> into <code>/Applications</code> (a download made with <code>curl</code> is not quarantined, so it opens straight away):</p>
+    <div class="cmd"><pre><code>curl -fL "$(curl -s https://api.github.com/repos/andunieee/flipflop/releases/latest | grep -o 'https://[^"]*\.dmg')" -o /tmp/flipflop.dmg &amp;&amp; hdiutil attach -nobrowse -mountpoint /tmp/flipflop-dmg /tmp/flipflop.dmg &amp;&amp; ditto /tmp/flipflop-dmg/flipflop.app /Applications/flipflop.app; hdiutil detach /tmp/flipflop-dmg</code></pre><button class="copy-btn" type="button">Copy</button></div>
+  </div>
+</dialog>
+
 <footer>
   <div class="wrap footer-row">
     <div>FlipFlop · Free &amp; open-source software under <a href="https://github.com/andunieee/flipflop/blob/master/LICENSE" target="_blank" rel="noopener">AGPL-3.0-or-later</a></div>
     <div>
       <a href="https://github.com/andunieee/flipflop" target="_blank" rel="noopener">GitHub</a> ·
       <a href="https://github.com/andunieee/flipflop/releases" target="_blank" rel="noopener">Releases</a> ·
-      <a href="https://zapstore.dev" target="_blank" rel="noopener">Zapstore</a>
+      <a href="https://zapstore.dev/apps/dev.flipflop.app" target="_blank" rel="noopener">Zapstore</a>
     </div>
   </div>
 </footer>
@@ -636,6 +778,19 @@ for (const btn of document.querySelectorAll(".shot-tab")) {
     document.getElementById("cap-desktop").textContent = btn.dataset.dcap;
     document.getElementById("shot-phone").src = btn.dataset.phone;
     document.getElementById("cap-phone").textContent = btn.dataset.pcap;
+  });
+}
+for (const btn of document.querySelectorAll("[data-dialog]")) {
+  btn.addEventListener("click", () => document.getElementById(btn.dataset.dialog).showModal());
+}
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+}
+for (const btn of document.querySelectorAll(".copy-btn")) {
+  btn.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(btn.parentElement.querySelector("code").textContent);
+    btn.textContent = "Copied";
+    setTimeout(() => (btn.textContent = "Copy"), 1500);
   });
 }
 </script>
