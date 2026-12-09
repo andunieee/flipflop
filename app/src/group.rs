@@ -363,7 +363,7 @@ impl Component for FileCard {
         let remove = act(|core, gid, id| core.remove_file(gid, id));
         let menu_remove = remove.clone();
 
-        // Our copy, wherever it came from, opens from its picture and its name.
+        // Our copy, wherever it came from, opens from its picture, its name and its details.
         let is_folder = f.kind == "folder";
         let open = |el: Rect| match saved_to.clone() {
             Some(path) => el.cursor(CursorIcon::Pointer).on_press(move |_| {
@@ -421,11 +421,11 @@ impl Component for FileCard {
                             .content(Content::flex())
                             .spacing(Dim::SPACE3)
                             .child(open(rect().child(picture)))
-                            .child(
+                            .child(open(
                                 rect()
                                     .width(Size::flex(1.))
                                     .spacing(2.)
-                                    .child(open(rect().child(txt(
+                                    .child(txt(
                                         f.name.clone(),
                                         d.font_md(),
                                         if f.stopped {
@@ -434,7 +434,7 @@ impl Component for FileCard {
                                             c.text_strong
                                         },
                                         650,
-                                    ))))
+                                    ))
                                     .child(txt(meta, d.font_sm(), c.text_muted, 400))
                                     .maybe(!f.hosts.is_empty() && !f.stopped, |el| {
                                         el.child(txt(
@@ -444,7 +444,7 @@ impl Component for FileCard {
                                             400,
                                         ))
                                     }),
-                            )
+                            ))
                             .maybe(removable && (d.phone || d.touch), |el| {
                                 el.child(IconButton::new(Icon::Trash, remove).danger())
                             }),

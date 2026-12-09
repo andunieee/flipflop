@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Opening a received .apk hands it to the package installer (FlipflopActivity.openFile). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Keep going out of sight while files are moving (TransferService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

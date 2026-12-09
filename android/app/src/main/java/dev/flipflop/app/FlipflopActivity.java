@@ -734,6 +734,15 @@ public class FlipflopActivity extends android.app.NativeActivity {
                 }
                 if (mime == null) mime = MimeTypeMap.getSingleton()
                         .getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(Uri.encode(new File(path).getName())));
+                if ("application/vnd.android.package-archive".equals(mime)) {
+                    // The package installer; through a chooser it would do nothing when picked.
+                    Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                    install.setDataAndType(uri, mime);
+                    install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    install.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, false);
+                    startActivity(install);
+                    return;
+                }
                 Intent view = new Intent(Intent.ACTION_VIEW);
                 view.setDataAndType(uri, mime == null ? "*/*" : mime);
                 view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
