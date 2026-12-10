@@ -569,6 +569,7 @@ impl Component for AddPage {
         let (c, d) = look();
         let nav = use_consume::<Nav>();
         let me = use_radio::<Model, Channel>(Channel::Me);
+        let peers = use_radio::<Model, Channel>(Channel::Peers);
         let pasted = use_state(String::new);
         let ticket = me.read().ticket.clone();
         let width = Platform::get().current_window().root_size.read().width as f32;
@@ -581,12 +582,32 @@ impl Component for AddPage {
         };
         let on_connect = connect.clone();
         let copied = ticket.clone();
+        // Found on this network or over Bluetooth, and not paired with yet: no code needed.
+        let nearby: Vec<Element> = peers
+            .read()
+            .peers
+            .iter()
+            .filter(|p| (p.lan || p.ble) && p.pair_group.is_none())
+            .map(|p| peer_card(p, nav))
+            .collect();
         scroll_page(vec![
             page_title(
                 "Add a peer",
-                "Scan a code from the other device, or show yours.",
+                "Pair with a device nearby, scan a code from the other device, or show yours.",
             )
             .into_element(),
+            card()
+                .child(
+                    card_body(Dim::SPACE2)
+                        .child(txt("Nearby", d.font_md(), c.text_strong, 650))
+                        .maybe(nearby.is_empty(), |el| {
+                            el.child(hint(
+                                "Looking for FlipFlop devices on this network or in Bluetooth range…",
+                            ))
+                        })
+                        .children(nearby),
+                )
+                .into_element(),
             card()
                 .child(
                     card_body(Dim::SPACE3)
