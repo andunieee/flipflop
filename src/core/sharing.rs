@@ -551,7 +551,7 @@ impl Core {
     }
 
     /// Everyone entitled to this group's documents: those who accepted our invite, and the members
-    /// the document itself lists.
+    /// the document itself lists. An implied group is only ever for the other device.
     pub(super) fn group_peers(&self, gid: &str) -> Vec<EndpointId> {
         let mut ids: BTreeSet<String> = {
             let store = self.0.store.lock().unwrap();
@@ -568,11 +568,14 @@ impl Core {
                 })
                 .collect()
         };
-        ids.extend(
-            self.with_doc(gid, |d| d.members())
-                .into_iter()
-                .map(|(id, _)| id),
-        );
+        match self.pair_group_with(gid) {
+            Some(with) => ids.retain(|id| *id == with),
+            None => ids.extend(
+                self.with_doc(gid, |d| d.members())
+                    .into_iter()
+                    .map(|(id, _)| id),
+            ),
+        }
         let me = self.id();
         ids.iter()
             .filter_map(|id| id.parse().ok())

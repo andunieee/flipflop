@@ -6,7 +6,10 @@ use std::{
     time::Duration,
 };
 
-use flipflop::core::{Core, Event, GroupsView, Peer};
+use flipflop::{
+    core::{Core, Event, GroupsView, Peer},
+    state::MemberState,
+};
 use tokio::time::{sleep, timeout};
 
 #[derive(Default)]
@@ -349,4 +352,48 @@ async fn what_is_sent_before_pairing_waits_for_it() {
     );
     a.shutdown().await;
     b.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_third_device_cannot_invite_itself_into_a_pair() {
+    let (a, alog, _da) = node("x-alice").await;
+    let (b, _blog, _db) = node("x-bob").await;
+    let (c, _clog, dc) = node("x-carol").await;
+    until("alice ticket", || !a.ticket().is_empty()).await;
+    b.connect_ticket(&a.ticket()).await.unwrap();
+    c.connect_ticket(&a.ticket()).await.unwrap();
+    let gid = a.pair(b.id());
+    until("paired", || implied(&alog) == [gid.clone()]).await;
+    a.send_text(&gid, "secret").unwrap();
+
+    c.shutdown().await;
+    drop(c);
+    let state_path = dc.path().join("state.json");
+    let mut state: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
+    state["groups"] = serde_json::json!([{
+        "id": gid,
+        "members": [{ "peer": a.id().to_string(), "state": "pending" }],
+    }]);
+    std::fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
+    let c = Core::start(dc.path(), false, |_| {}).await.unwrap();
+    until("the invite went out", || {
+        c.groups()
+            .groups
+            .iter()
+            .any(|g| g.id == gid && g.members.iter().any(|m| m.state != MemberState::Pending))
+    })
+    .await;
+    sleep(Duration::from_secs(2)).await;
+
+    let info = a.groups().groups.into_iter().find(|g| g.id == gid).unwrap();
+    assert!(info.members.iter().all(|m| m.id == b.id()));
+    assert!(c.group_view(&gid).unwrap().texts.is_empty());
+    until("bob gets it", || {
+        b.group_view(&gid).is_some_and(|v| v.texts.len() == 1)
+    })
+    .await;
+    a.shutdown().await;
+    b.shutdown().await;
+    c.shutdown().await;
 }

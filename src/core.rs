@@ -1093,6 +1093,13 @@ impl Core {
         });
     }
 
+    /// The other device, if this is an implied group.
+    fn pair_group_with(&self, gid: &str) -> Option<String> {
+        let store = self.0.store.lock().unwrap();
+        let group = store.state.groups.iter().find(|g| g.id == gid)?;
+        group.with.clone()
+    }
+
     fn sync_pair_groups(&self) {
         let paired: Vec<EndpointId> = {
             let store = self.0.store.lock().unwrap();
@@ -1116,10 +1123,11 @@ impl Core {
             } else {
                 MemberState::Pending
             };
+            let exists = st.groups.iter().any(|g| g.id == gid);
             let was = st
                 .groups
                 .iter()
-                .find(|g| g.id == gid)
+                .find(|g| g.id == gid && g.with.is_some())
                 .map(|g| g.members.iter().find(|m| m.peer == key).map(|m| m.state));
             if paired && was == Some(Some(state)) {
                 return (false, false, false);
@@ -1148,7 +1156,7 @@ impl Core {
                 g.auto_rehost = false;
                 st.groups.push(g);
             }
-            (was.is_some(), paired, false)
+            (exists, paired, false)
         });
         if dropped {
             self.drop_doc(&gid);
@@ -1315,6 +1323,13 @@ impl Core {
 
     fn on_invite(&self, from: EndpointId, group: String, name: Option<String>) {
         if parse_gid(&group).is_none() {
+            return;
+        }
+        if self.pair_group_with(&group).is_some() {
+            tracing::debug!(
+                "ignoring invite to a pair's group from {}",
+                from.fmt_short()
+            );
             return;
         }
         let who = from.to_string();
