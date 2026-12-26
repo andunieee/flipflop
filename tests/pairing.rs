@@ -70,13 +70,14 @@ fn peer(log: &Log, who: &Core) -> Option<Peer> {
         .cloned()
 }
 
+/// The implied groups both sides paired for.
 fn implied(log: &Log) -> Vec<String> {
     log.lock()
         .unwrap()
         .groups
         .groups
         .iter()
-        .filter(|g| g.with.is_some())
+        .filter(|g| g.with.is_some() && !g.waiting())
         .map(|g| g.id.clone())
         .collect()
 }
@@ -138,7 +139,12 @@ async fn implied_group_needs_both_sides_and_shares_content() {
         implied(&alog).is_empty() && implied(&blog).is_empty()
     })
     .await;
-    assert!(a.group_view(&gid).is_none());
+    assert!(b.group_view(&gid).is_none());
+    until("alice's page is empty and waiting", || {
+        a.groups().groups.iter().any(|g| g.id == gid && g.waiting())
+            && a.group_view(&gid).is_some_and(|v| v.texts.is_empty())
+    })
+    .await;
 
     // Pairing again brings back a group with the same id.
     b.pair(a.id());
@@ -294,6 +300,53 @@ async fn ignored_pair_request_returns_after_unpair_and_pair() {
         peer(&alog, &b).is_some_and(|p| p.paired_us && !p.pair_ignored)
     })
     .await;
+    a.shutdown().await;
+    b.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_sent_before_pairing_waits_for_it() {
+    let (a, alog, _da) = node("q-alice").await;
+    let (b, _blog, db) = node("q-bob").await;
+    let downloads = Dir::new("q-downloads");
+    a.set_download_dir(downloads.path().to_owned());
+    until("alice ticket", || !a.ticket().is_empty()).await;
+    b.connect_ticket(&a.ticket()).await.unwrap();
+    until("alice hears bob paired", || {
+        peer(&alog, &b).is_some_and(|p| p.paired_us)
+    })
+    .await;
+
+    let gid = b.pair(a.id());
+    b.send_text(&gid, "queued").unwrap();
+    let file = db.path().join("queued.txt");
+    std::fs::write(&file, "queued bytes").unwrap();
+    b.offer_file(&gid, file, None, "file", false).await.unwrap();
+
+    b.shutdown().await;
+    drop(b);
+    let b = Core::start(db.path(), false, |_| {}).await.unwrap();
+    until("bob is back", || {
+        peer(&alog, &b).is_some_and(|p| p.connected && p.paired_us)
+    })
+    .await;
+    sleep(Duration::from_secs(1)).await;
+    let view = b.group_view(&gid).unwrap();
+    assert_eq!((view.texts.len(), view.files.len()), (1, 1));
+    assert_eq!(view.members.len(), 1);
+    assert!(a.groups().groups.is_empty() && a.groups().invites.is_empty());
+
+    a.pair(b.id());
+    until("alice gets the text and the file", || {
+        a.group_view(&gid).is_some_and(|v| {
+            v.texts.iter().any(|t| t.text == "queued") && v.files.iter().any(|f| f.have)
+        })
+    })
+    .await;
+    assert_eq!(
+        std::fs::read_to_string(downloads.path().join("queued.txt")).unwrap(),
+        "queued bytes"
+    );
     a.shutdown().await;
     b.shutdown().await;
 }

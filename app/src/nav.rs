@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use freya::prelude::*;
+use iroh::EndpointId;
 
 use crate::{backend::Backend, theme::Look};
 
@@ -288,6 +289,18 @@ impl Nav {
             },
             ScopeId::ROOT,
         );
+    }
+
+    /// Send what was shared with us to a peer, pairing with it on our side if we have not.
+    pub fn share_to_peer(self, id: EndpointId) {
+        let mut gid = None;
+        self.backend().run(|core| {
+            gid = Some(core.pair(id));
+            Ok(())
+        });
+        if let Some(gid) = gid {
+            self.share_to(&gid);
+        }
     }
 
     /// Send what was shared with us to this group (or paired peer's page), and show it there.

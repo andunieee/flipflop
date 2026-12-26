@@ -78,10 +78,17 @@ pub struct Peer {
     pub paired: bool,
     /// They paired with us.
     pub paired_us: bool,
-    /// Both paired: the implied group of the two of us.
+    /// The implied group of the two of us, from when we paired: what we put in it waits for them.
     pub pair_group: Option<String>,
     /// They paired with us, we have not, and the user dismissed the request.
     pub pair_ignored: bool,
+}
+
+impl Peer {
+    /// Both sides paired.
+    pub fn mutual(&self) -> bool {
+        self.paired && self.paired_us
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,6 +115,17 @@ pub struct GroupInfo {
     pub with: Option<EndpointId>,
     /// A guest group: its link and its guests.
     pub guest: Option<GuestInfo>,
+}
+
+impl GroupInfo {
+    /// The implied group of a peer that has not paired back.
+    pub fn waiting(&self) -> bool {
+        self.with.is_some_and(|w| {
+            self.members
+                .iter()
+                .any(|m| m.id == w && m.state == MemberState::Pending)
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -347,6 +365,7 @@ impl Core {
         }));
         core.emit(Event::Name(name));
         core.load_docs();
+        core.sync_pair_groups();
         if core
             .0
             .store
@@ -525,7 +544,7 @@ impl Core {
         let pairing = |id: &EndpointId| {
             let paired = contact(id).is_some_and(|c| c.paired);
             let paired_us = state.paired_us.contains(&id.to_string());
-            let group = (paired && paired_us).then(|| pair_group_id(&self.id(), id));
+            let group = paired.then(|| pair_group_id(&self.id(), id));
             let ignored = state.pair_ignored.contains(&id.to_string());
             (paired, paired_us, group, ignored)
         };
@@ -993,9 +1012,9 @@ impl Core {
 
     // ---- pairing ----------------------------------------------------------------------
 
-    /// Pair with a peer: we trust it, and tell it so. Once it has paired with us as well, the two
-    /// of us share an implied group.
-    pub fn pair(&self, id: EndpointId) {
+    /// Pair with a peer: we trust it, and tell it so. Returns the implied group of the two of us,
+    /// whose content reaches the peer once it has paired with us as well.
+    pub fn pair(&self, id: EndpointId) -> String {
         self.remember_unconnected(id);
         self.with_state(|st| {
             let key = id.to_string();
@@ -1006,6 +1025,7 @@ impl Core {
         });
         self.tell(id, Msg::Pair);
         self.sync_pair_group(id);
+        pair_group_id(&self.id(), &id)
     }
 
     /// Stop trusting a peer. The implied group goes away on both sides.
@@ -1073,41 +1093,71 @@ impl Core {
         });
     }
 
-    /// The implied group exists exactly while both of us have paired.
+    fn sync_pair_groups(&self) {
+        let paired: Vec<EndpointId> = {
+            let store = self.0.store.lock().unwrap();
+            let contacts = store.state.contacts.iter().filter(|c| c.paired);
+            contacts.filter_map(|c| c.id.parse().ok()).collect()
+        };
+        for id in paired {
+            self.sync_pair_group(id);
+        }
+    }
+
+    /// The implied group exists while we pair with them. Until they pair back they are a pending
+    /// member, so nothing in it reaches them.
     fn sync_pair_group(&self, id: EndpointId) {
         let key = id.to_string();
         let gid = pair_group_id(&self.id(), &id);
-        let (mutual, exists) = {
-            let store = self.0.store.lock().unwrap();
-            let st = &store.state;
-            (
-                st.contacts.iter().any(|c| c.id == key && c.paired) && st.paired_us.contains(&key),
-                st.groups.iter().any(|g| g.id == gid),
-            )
-        };
-        match (mutual, exists) {
-            (true, false) => {
-                self.with_state(|st| {
-                    let mut g = Group::new(
-                        gid.clone(),
-                        vec![Member {
-                            peer: key.clone(),
-                            state: MemberState::Accepted,
-                        }],
-                    );
-                    g.with = Some(key.clone());
-                    g.auto_stop = true;
-                    g.auto_rehost = false;
-                    st.groups.push(g);
-                });
-                self.join_doc(&gid);
-                self.sync_peer_soon(&gid, id);
+        let (dropped, created, accepted) = self.with_state(|st| {
+            let paired = st.contacts.iter().any(|c| c.id == key && c.paired);
+            let state = if st.paired_us.contains(&key) {
+                MemberState::Accepted
+            } else {
+                MemberState::Pending
+            };
+            let was = st
+                .groups
+                .iter()
+                .find(|g| g.id == gid)
+                .map(|g| g.members.iter().find(|m| m.peer == key).map(|m| m.state));
+            if paired && was == Some(Some(state)) {
+                return (false, false, false);
             }
-            (false, true) => {
-                self.drop_doc(&gid);
-                self.with_state(|st| st.groups.retain(|g| g.id != gid));
+            if paired && was.is_some() && state == MemberState::Accepted {
+                for g in st.groups.iter_mut().filter(|g| g.id == gid) {
+                    g.members.retain(|m| m.peer != key);
+                    g.members.push(Member {
+                        peer: key.clone(),
+                        state,
+                    });
+                }
+                return (false, false, true);
             }
-            _ => {}
+            st.groups.retain(|g| g.id != gid);
+            if paired {
+                let mut g = Group::new(
+                    gid.clone(),
+                    vec![Member {
+                        peer: key.clone(),
+                        state,
+                    }],
+                );
+                g.with = Some(key.clone());
+                g.auto_stop = true;
+                g.auto_rehost = false;
+                st.groups.push(g);
+            }
+            (was.is_some(), paired, false)
+        });
+        if dropped {
+            self.drop_doc(&gid);
+        }
+        if created {
+            self.join_doc(&gid);
+        }
+        if created || accepted {
+            self.sync_soon(&gid);
         }
     }
 
@@ -1348,6 +1398,7 @@ impl Core {
                 .state
                 .groups
                 .iter()
+                .filter(|g| g.with.is_none())
                 .filter(|g| {
                     g.members.iter().any(|m| {
                         m.peer == key && matches!(m.state, MemberState::Pending | MemberState::Sent)

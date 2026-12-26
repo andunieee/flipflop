@@ -410,6 +410,13 @@ impl Backend {
         });
     }
 
+    pub fn pair(&self, id: EndpointId) {
+        self.run(|core| {
+            core.pair(id);
+            Ok(())
+        });
+    }
+
     /// Pair with a peer shared in a text, and dial it (see [`Core::connect_shared`]).
     pub fn connect_shared(&self, id: EndpointId, relay: Option<String>) {
         self.notice("Connecting…");

@@ -57,7 +57,7 @@ pub enum Command {
     Rename { peer: String, alias: String },
     /// Remove a contact.
     Forget { peer: String },
-    /// Pair with a peer. Once both of you have, you share a private implied group (see `peers`).
+    /// Pair with a peer: you get a private implied group (see `peers`), and what you put in it reaches them once they pair back.
     Pair { peer: String },
     /// Stop pairing with a peer; the implied group goes away.
     Unpair { peer: String },
@@ -765,7 +765,16 @@ async fn text(core: &Core, cx: &Ctx, cmd: &TextCmd, wait: Duration) -> Result<()
             settle(core, &gid, wait.min(Duration::from_secs(5))).await;
             core.send_text(&gid, text)?;
             sleep(Duration::from_secs(3)).await;
-            say!(cx, "sent");
+            let waiting = find_group(core, &gid)?.waiting();
+            say!(
+                cx,
+                "{}",
+                if waiting {
+                    "queued until they pair back"
+                } else {
+                    "sent"
+                }
+            );
         }
         TextCmd::Delete { group, id } => {
             let gid = find_group(core, group)?.id;
@@ -843,6 +852,7 @@ async fn settle(core: &Core, gid: &str, limit: Duration) {
 
 fn title(g: &GroupInfo) -> String {
     match g.with.and_then(|w| g.members.iter().find(|m| m.id == w)) {
+        Some(m) if g.waiting() => format!("{} (waiting for them to pair)", m.name),
         Some(m) => format!("{} (paired)", m.name),
         None => g.name.clone().unwrap_or_else(|| g.haiku.clone()),
     }
@@ -872,7 +882,7 @@ fn peer_line(p: &Peer) -> String {
     if p.ble {
         tags.push("ble");
     }
-    if p.pair_group.is_some() {
+    if p.mutual() {
         tags.push("paired");
     } else if p.paired {
         tags.push("pairing: waiting for them");
@@ -898,8 +908,10 @@ fn peer_line(p: &Peer) -> String {
 
 fn pair_status(core: &Core, id: EndpointId) -> String {
     match core.peers().iter().find(|p| p.id == id) {
-        Some(p) if p.pair_group.is_some() => "paired: you share an implied group".into(),
-        Some(p) if p.paired => "paired on your side; waiting for them to pair back".into(),
+        Some(p) if p.mutual() => "paired: you share an implied group".into(),
+        Some(p) if p.paired => {
+            "paired on your side; what you send them is queued until they pair back".into()
+        }
         Some(p) if p.paired_us => "not paired (they have paired with you)".into(),
         _ => "not paired".into(),
     }

@@ -2,6 +2,7 @@
 //! messages that flash, and the dialogs.
 
 use freya::{prelude::*, radio::use_radio};
+use iroh::EndpointId;
 
 use crate::{
     group::GroupPage,
@@ -1063,6 +1064,11 @@ impl Component for AppPicker {
     }
 }
 
+enum Target {
+    Peer(EndpointId),
+    Group(String),
+}
+
 /// Where to send what another app shared with us (Android) or was dropped on the window (desktop):
 /// online groups and peers first, fully offline ones last.
 #[derive(PartialEq)]
@@ -1082,30 +1088,30 @@ impl Component for SharePicker {
             return rect();
         };
         let m = groups.read();
-        // (group, title, detail, online, peer)
-        let mut targets: Vec<(String, String, String, bool, bool)> = m
-            .paired_peers()
-            .filter_map(|p| {
-                let detail = if p.connected {
-                    "Paired peer · connected"
-                } else {
-                    "Paired peer · offline"
+        // (target, title, detail, online). Sending to a peer we have not paired with pairs with it.
+        let mut targets: Vec<(Target, String, String, bool)> = m
+            .peers
+            .iter()
+            .map(|p| {
+                let detail = match (p.mutual(), p.connected) {
+                    (true, true) => "Paired peer · connected",
+                    (true, false) => "Paired peer · offline",
+                    (false, _) if p.paired => "Waiting for them to pair · sent when they do",
+                    (false, _) => "Not paired · asks them to pair, sent when they do",
                 };
-                Some((
-                    p.pair_group.clone()?,
+                (
+                    Target::Peer(p.id),
                     peer_title(p),
                     detail.to_owned(),
                     p.connected,
-                    true,
-                ))
+                )
             })
             .chain(m.listed_groups().map(|g| {
                 (
-                    g.id.clone(),
+                    Target::Group(g.id.clone()),
                     group_title(g),
                     m.group_summary(&g.id),
                     m.group_online(&g.id),
-                    false,
                 )
             }))
             .collect();
@@ -1113,37 +1119,41 @@ impl Component for SharePicker {
         targets.sort_by_key(|t| !t.3);
         let list = targets
             .into_iter()
-            .map(|(gid, title, detail, online, peer)| {
-                ClickCard::new(move |_| nav.share_to(&gid))
-                    .pattern(if peer { Pattern::Peer } else { Pattern::Group })
-                    .child(
-                        rect()
-                            .horizontal()
-                            .width(Size::fill())
-                            .content(Content::flex())
-                            .padding(Dim::SPACE3)
-                            .spacing(Dim::SPACE3)
-                            .cross_align(Alignment::Center)
-                            .child(dot_colored(if online { c.online } else { c.error }, 10.))
-                            .child(icon(
-                                if peer { Icon::Person } else { Icon::Groups },
-                                18.,
-                                c.text_muted,
-                            ))
-                            .child(
-                                rect()
-                                    .width(Size::flex(1.))
-                                    .spacing(2.)
-                                    .child(txt(title, d.font_md(), c.text_strong, 650).elide())
-                                    .child(txt(detail, d.font_xs(), c.text_muted, 400).elide()),
-                            ),
-                    )
-                    .into_element()
+            .map(|(target, title, detail, online)| {
+                let peer = matches!(target, Target::Peer(_));
+                ClickCard::new(move |_| match &target {
+                    Target::Peer(id) => nav.share_to_peer(*id),
+                    Target::Group(gid) => nav.share_to(gid),
+                })
+                .pattern(if peer { Pattern::Peer } else { Pattern::Group })
+                .child(
+                    rect()
+                        .horizontal()
+                        .width(Size::fill())
+                        .content(Content::flex())
+                        .padding(Dim::SPACE3)
+                        .spacing(Dim::SPACE3)
+                        .cross_align(Alignment::Center)
+                        .child(dot_colored(if online { c.online } else { c.error }, 10.))
+                        .child(icon(
+                            if peer { Icon::Person } else { Icon::Groups },
+                            18.,
+                            c.text_muted,
+                        ))
+                        .child(
+                            rect()
+                                .width(Size::flex(1.))
+                                .spacing(2.)
+                                .child(txt(title, d.font_md(), c.text_strong, 650).elide())
+                                .child(txt(detail, d.font_xs(), c.text_muted, 400).elide()),
+                        ),
+                )
+                .into_element()
             })
             .collect();
         let text = share.text().to_owned();
         let empty = if ready {
-            "No groups or paired peers yet. Create a group or pair with a peer first."
+            "No groups or peers yet. Create a group or add a peer first."
         } else {
             "Starting…"
         };

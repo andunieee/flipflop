@@ -109,7 +109,7 @@ impl Model {
         self.groups.groups.iter().filter(|g| g.with.is_none())
     }
 
-    /// Paired peers, which have a page.
+    /// Peers we paired with, which have a page (even before they pair back).
     pub fn paired_peers(&self) -> impl Iterator<Item = &Peer> {
         self.peers.iter().filter(|p| p.pair_group.is_some())
     }

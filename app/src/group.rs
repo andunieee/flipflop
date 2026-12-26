@@ -150,6 +150,12 @@ impl Component for GroupPage {
                         }),
                     ),
             )
+            .maybe(info.waiting(), |el| {
+                el.child(hint(format!(
+                    "Waiting for {} to pair with you. What you send is queued here until then.",
+                    group_title(info)
+                )))
+            })
             .maybe(!shown.is_empty(), |el| {
                 el.child(TabStrip::new(
                     shown
@@ -940,7 +946,6 @@ impl Component for SharedPeerCard {
                     .on_press(move |_| nav.open_group(&gid, None))
                     .into_element()
             }
-            (Some(_), Some(p)) if p.paired => badge("waiting for them", Tone::Muted).into_element(),
             (Some(id), _) => Btn::primary("Pair")
                 .icon(Icon::Plus)
                 .on_press(move |_| nav.backend().connect_shared(id, relay.clone()))
@@ -1174,7 +1179,11 @@ fn peer_section(peer: &Peer, m: &Model, nav: Nav) -> Vec<Element> {
     let badges = rect()
         .horizontal()
         .spacing(4.)
-        .child(badge("paired", Tone::Ok))
+        .child(if peer.mutual() {
+            badge("paired", Tone::Ok)
+        } else {
+            badge("waiting for them", Tone::Muted)
+        })
         .child(if peer.connected {
             badge("connected", Tone::Ok)
         } else {

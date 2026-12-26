@@ -137,7 +137,7 @@ fn pair_request_card(peer: &Peer, nav: Nav) -> Element {
                         .child(
                             Btn::primary("Pair")
                                 .icon(Icon::Plus)
-                                .on_press(move |_| nav.backend().run(|core| Ok(core.pair(id)))),
+                                .on_press(move |_| nav.backend().pair(id)),
                         )
                         .child(
                             Btn::secondary("Ignore").on_press(move |_| {
@@ -428,7 +428,7 @@ impl Component for GroupsPage {
 
 /// `on_home`: listed under "online now", so "paired" and "connected" go without saying.
 pub fn peer_badges(p: &Peer, on_home: bool) -> Rect {
-    let paired = p.pair_group.is_some();
+    let paired = p.mutual();
     rect()
         .horizontal()
         .spacing(4.)
@@ -480,10 +480,10 @@ fn peer_card(p: &Peer, nav: Nav) -> Element {
             el.child(
                 Btn::primary("Pair")
                     .icon(Icon::Plus)
-                    .on_press(move |_| nav.backend().run(|core| Ok(core.pair(id)))),
+                    .on_press(move |_| nav.backend().pair(id)),
             )
         })
-        .maybe(p.paired && p.pair_group.is_none(), |el| {
+        .maybe(p.paired && !p.mutual(), |el| {
             el.child(
                 Btn::ghost("Unpair")
                     .on_press(move |_| nav.backend().run(|core| Ok(core.unpair(id)))),
@@ -549,7 +549,7 @@ impl Component for PeersPage {
         list_page(
             header_row(
                 "Peers",
-                "Devices nearby and the ones you saved. Pair with a peer, and when it pairs back you get a page of your own with it.",
+                "Devices nearby and the ones you saved. Pair with a peer to get a page of your own with it: what you send there waits until it pairs back.",
                 Btn::primary("Add")
                     .icon(Icon::Plus)
                     .on_press(move |_| nav.go(Page::Add)),
@@ -587,7 +587,7 @@ impl Component for AddPage {
             .read()
             .peers
             .iter()
-            .filter(|p| (p.lan || p.ble) && p.pair_group.is_none())
+            .filter(|p| (p.lan || p.ble) && !p.mutual())
             .map(|p| peer_card(p, nav))
             .collect();
         scroll_page(vec![

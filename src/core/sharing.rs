@@ -1147,7 +1147,7 @@ impl Core {
         tokio::spawn(async move { this.sync_one(&gid, peer).await });
     }
 
-    fn sync_soon(&self, gid: &str) {
+    pub(super) fn sync_soon(&self, gid: &str) {
         self.sync_guests(gid);
         let (this, gid) = (self.clone(), gid.to_owned());
         tokio::spawn(async move {
