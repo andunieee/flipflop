@@ -539,10 +539,16 @@ public class FlipflopActivity extends android.app.NativeActivity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             intent.setType("*/*");
+            // The picker has no sort option, but it lists these two roots by most recent.
             if ("media".equals(kind)) {
                 intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildRootUri("com.android.providers.media.documents", "images_root"));
             } else if ("music".equals(kind)) {
                 intent.setType("audio/*");
+            } else {
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads"));
             }
             startActivityForResult(intent, REQ_PICK);
         });
