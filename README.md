@@ -59,12 +59,12 @@ The page is `src/core/guest/page.html`; its engine is `web/`, a wasm crate that 
     flipflop guest list | show G | uploads G true|false | close G
     flipflop file offer G ./photo.jpg            # stays online until everyone has it (or --wait)
     flipflop file list G | get G FILE | hold G FILE | stop G FILE
-    flipflop text send G "https://example.com" | list G | delete G ID
+    flipflop text send G "https://example.com" | list [G] [--peek] | delete G ID
     flipflop pad show G | set G TEXT | append G TEXT
     flipflop serve                               # run until Ctrl-C
     flipflop gui                                 # open the desktop app
 
-`G`, `PEER` and `FILE` can be an id prefix or part of a name. `--wait SECS` bounds how long a command waits for peers. `FLIPFLOP_DIR` and `FLIPFLOP_DOWNLOADS` set the directories.
+`G`, `PEER` and `FILE` can be an id prefix or part of a name. `--wait SECS` bounds how long a command waits for peers. For other programs, `--json` makes `id`, `peers`, `group list` (paired peers included, those with a `peer`), `text list` and `text send` print JSON, `--no-start` only asks a flipflop that is already running (exit status 3 if there is none), and `text list --peek` doesn't mark the texts as seen. `FLIPFLOP_DIR` and `FLIPFLOP_DOWNLOADS` set the directories.
 
 ## Layout
 

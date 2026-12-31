@@ -12,12 +12,13 @@ use std::{
 };
 
 use crate::{
-    core::{Core, GroupInfo, GroupView, MemberState, Peer},
+    core::{Core, GroupInfo, GroupView, GroupsView, MemberState, Peer},
     format,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use iroh::EndpointId;
+use serde_json::{Value, json};
 use tokio::time::sleep;
 
 macro_rules! say {
@@ -39,6 +40,12 @@ pub struct Cli {
     /// How long (seconds) to wait for peers and for changes to sync.
     #[arg(long, default_value_t = 8, global = true)]
     pub wait: u64,
+    /// Print JSON, for `id`, `peers`, `group list`, `text list` and `text send`.
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// Only ask a flipflop that is already running: exits with status 3 if there is none.
+    #[arg(long, global = true)]
+    pub no_start: bool,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -194,9 +201,21 @@ pub enum FileCmd {
 
 #[derive(Subcommand)]
 pub enum TextCmd {
-    List { group: String },
-    Send { group: String, text: String },
-    Delete { group: String, id: String },
+    /// Every group's without GROUP.
+    List {
+        group: Option<String>,
+        /// Leave them as not seen.
+        #[arg(long)]
+        peek: bool,
+    },
+    Send {
+        group: String,
+        text: String,
+    },
+    Delete {
+        group: String,
+        id: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -250,11 +269,38 @@ impl Ctx {
     }
 }
 
+impl Cli {
+    fn has_json(&self) -> bool {
+        matches!(
+            self.command,
+            Command::Id
+                | Command::Peers
+                | Command::Group(GroupCmd::List)
+                | Command::Text(TextCmd::List { .. } | TextCmd::Send { .. })
+        )
+    }
+}
+
 pub async fn run(core: &Core, cx: &Ctx, cli: &Cli) -> Result<()> {
     let wait = Duration::from_secs(cli.wait);
+    if cli.json && !cli.has_json() {
+        bail!("this command has no --json output");
+    }
     match &cli.command {
         Command::Id => {
             wait_for(wait, || !core.ticket().is_empty()).await;
+            if cli.json {
+                say!(
+                    cx,
+                    "{}",
+                    json!({
+                        "id": core.id().to_string(),
+                        "name": core.name(),
+                        "ticket": core.ticket(),
+                    })
+                );
+                return Ok(());
+            }
             say!(cx, "id      {}", core.id());
             say!(cx, "name    {}", core.name());
             say!(cx, "ticket  {}", core.ticket());
@@ -267,6 +313,11 @@ pub async fn run(core: &Core, cx: &Ctx, cli: &Cli) -> Result<()> {
         }
         Command::Peers => {
             sleep(wait.min(Duration::from_secs(4))).await;
+            if cli.json {
+                let peers: Vec<Value> = core.peers().iter().map(peer_json).collect();
+                say!(cx, "{}", json!({ "peers": peers }));
+                return Ok(());
+            }
             for p in core.peers() {
                 say!(cx, "{}", peer_line(&p));
             }
@@ -367,10 +418,10 @@ pub async fn run(core: &Core, cx: &Ctx, cli: &Cli) -> Result<()> {
                 core.mark_all_seen();
             }
         }
-        Command::Group(cmd) => group(core, cx, cmd, wait).await?,
+        Command::Group(cmd) => group(core, cx, cmd, wait, cli.json).await?,
         Command::Guest(cmd) => guest(core, cx, cmd, wait).await?,
         Command::File(cmd) => file(core, cx, cmd, wait).await?,
-        Command::Text(cmd) => text(core, cx, cmd, wait).await?,
+        Command::Text(cmd) => text(core, cx, cmd, wait, cli.json).await?,
         Command::Pad(cmd) => pad(core, cx, cmd, wait).await?,
         Command::Apps => say!(
             cx,
@@ -498,12 +549,16 @@ async fn guest(core: &Core, cx: &Ctx, cmd: &GuestCmd, wait: Duration) -> Result<
 
 // ---- groups ---------------------------------------------------------------------------
 
-async fn group(core: &Core, cx: &Ctx, cmd: &GroupCmd, wait: Duration) -> Result<()> {
+async fn group(core: &Core, cx: &Ctx, cmd: &GroupCmd, wait: Duration, json: bool) -> Result<()> {
     match cmd {
         GroupCmd::List => {
             // Invites that were waiting for us arrive when the inviter connects.
             sleep(wait.min(Duration::from_secs(4))).await;
             let view = core.groups();
+            if json {
+                say!(cx, "{}", groups_json(core, &view));
+                return Ok(());
+            }
             for g in view.groups.iter().filter(|g| g.with.is_none()) {
                 say!(cx, "{}  {}  {}", &g.id[..8], title(g), summary(g));
             }
@@ -736,36 +791,78 @@ async fn file(core: &Core, cx: &Ctx, cmd: &FileCmd, wait: Duration) -> Result<()
 
 // ---- texts and scratchpad -------------------------------------------------------------
 
-async fn text(core: &Core, cx: &Ctx, cmd: &TextCmd, wait: Duration) -> Result<()> {
+async fn text(core: &Core, cx: &Ctx, cmd: &TextCmd, wait: Duration, json: bool) -> Result<()> {
     match cmd {
-        TextCmd::List { group } => {
-            let gid = find_group(core, group)?.id;
-            settle(core, &gid, wait).await;
-            let v = core.group_view(&gid).context("group vanished")?;
-            core.mark_seen(&gid);
-            if v.texts.is_empty() {
-                say!(cx, "no texts");
+        TextCmd::List { group, peek } => {
+            let groups = match group {
+                Some(group) => vec![find_group(core, group)?],
+                None => core.groups().groups,
+            };
+            if let [info] = groups.as_slice() {
+                settle(core, &info.id, wait).await;
+            } else {
+                sleep(wait.min(Duration::from_secs(4))).await;
             }
-            for t in v.texts.iter().rev() {
-                say!(
-                    cx,
-                    "{}  {}  {}{}",
-                    &t.id[..t.id.len().min(13)],
-                    format::time(t.ts),
-                    t.name,
-                    if t.mine { " (you)" } else { "" }
-                );
-                for line in t.text.lines() {
-                    say!(cx, "    {line}");
+            let me = core.me_id();
+            let mut found = Vec::new();
+            let mut empty = true;
+            for info in &groups {
+                let texts = core
+                    .with_group_doc(&info.id, |d| d.texts())
+                    .context("group vanished")?;
+                empty &= texts.is_empty();
+                if !peek {
+                    core.mark_seen(&info.id);
                 }
+                if json {
+                    found.extend(texts.iter().map(|t| {
+                        json!({
+                            "id": t.id,
+                            "group": info.id,
+                            "from": t.from,
+                            "name": t.name,
+                            "text": t.text,
+                            "ts": t.ts,
+                            "mine": t.from == me,
+                        })
+                    }));
+                    continue;
+                }
+                if group.is_none() && !texts.is_empty() {
+                    say!(cx, "{}  {}", &info.id[..8], title(info));
+                }
+                for t in &texts {
+                    say!(
+                        cx,
+                        "{}  {}  {}{}",
+                        &t.id[..t.id.len().min(13)],
+                        format::time(t.ts),
+                        t.name,
+                        if t.from == me { " (you)" } else { "" }
+                    );
+                    for line in t.text.lines() {
+                        say!(cx, "    {line}");
+                    }
+                }
+            }
+            if json {
+                say!(cx, "{}", json!({ "texts": found }));
+            } else if empty {
+                say!(cx, "no texts");
             }
         }
         TextCmd::Send { group, text } => {
             let gid = find_group(core, group)?.id;
             settle(core, &gid, wait.min(Duration::from_secs(5))).await;
             core.send_text(&gid, text)?;
-            sleep(Duration::from_secs(3)).await;
+            if !cx.routed {
+                sleep(Duration::from_secs(3)).await;
+            }
             let waiting = find_group(core, &gid)?.waiting();
+            if json {
+                say!(cx, "{}", json!({ "group": gid, "queued": waiting }));
+                return Ok(());
+            }
             say!(
                 cx,
                 "{}",
@@ -841,6 +938,9 @@ async fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 
 /// Wait until some other member of the group is connected, then give the sync a moment.
 async fn settle(core: &Core, gid: &str, limit: Duration) {
+    if limit.is_zero() {
+        return;
+    }
     let others_online = || {
         core.group_view(gid)
             .is_some_and(|v| v.members.iter().any(|m| !m.me && m.online))
@@ -904,6 +1004,70 @@ fn peer_line(p: &Peer) -> String {
         name,
         tags.join(" ")
     )
+}
+
+fn peer_json(p: &Peer) -> Value {
+    json!({
+        "id": p.id.to_string(),
+        "name": p.alias.as_ref().unwrap_or(&p.name),
+        "connected": p.connected,
+        "saved": p.saved,
+        "lan": p.lan,
+        "ble": p.ble,
+        "paired": p.paired,
+        "paired_us": p.paired_us,
+        "group": p.pair_group,
+    })
+}
+
+fn groups_json(core: &Core, view: &GroupsView) -> Value {
+    let connected: Vec<EndpointId> = core
+        .peers()
+        .iter()
+        .filter(|p| p.connected)
+        .map(|p| p.id)
+        .collect();
+    let groups: Vec<Value> = view
+        .groups
+        .iter()
+        .map(|g| {
+            let with = g.with.and_then(|w| g.members.iter().find(|m| m.id == w));
+            let members: Vec<Value> = g
+                .members
+                .iter()
+                .map(|m| {
+                    json!({
+                        "id": m.id.to_string(),
+                        "name": m.name,
+                        "state": m.state,
+                        "online": connected.contains(&m.id),
+                    })
+                })
+                .collect();
+            json!({
+                "id": g.id,
+                "name": with.map(|m| &m.name).or(g.name.as_ref()).unwrap_or(&g.haiku),
+                "haiku": g.haiku,
+                "peer": g.with.map(|w| w.to_string()),
+                "waiting": g.waiting(),
+                "guest": g.guest.is_some(),
+                "members": members,
+            })
+        })
+        .collect();
+    let invites: Vec<Value> = view
+        .invites
+        .iter()
+        .map(|i| {
+            json!({
+                "group": i.group,
+                "name": i.name.as_ref().unwrap_or(&i.haiku),
+                "inviter": i.inviter.to_string(),
+                "inviter_name": i.inviter_name,
+            })
+        })
+        .collect();
+    json!({ "groups": groups, "invites": invites })
 }
 
 fn pair_status(core: &Core, id: EndpointId) -> String {

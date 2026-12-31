@@ -18,6 +18,9 @@ use flipflop::{
     ipc,
 };
 
+/// The exit status of `--no-start` when there is nothing to ask.
+const NOT_RUNNING: i32 = 3;
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -35,6 +38,14 @@ async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if matches!(cli.command, Command::Gui) {
         return open_gui(&dir, cli.dir.is_some().then(|| cwd.join(&dir)));
+    }
+
+    if cli.no_start {
+        if !ipc::reachable(&dir).await {
+            eprintln!("flipflop is not running on {}", dir.display());
+            std::process::exit(NOT_RUNNING);
+        }
+        return ipc::route(&dir, args, cwd).await;
     }
 
     // The data dir belongs to one process at a time. If it is taken, ask its owner to run the

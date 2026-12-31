@@ -106,3 +106,59 @@ async fn without_an_owner_the_cli_runs_its_own_node() {
     assert!(text(&b).contains(&text(&a)[..8]), "{}", text(&b));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn other_programs_get_json() {
+    let dir: PathBuf =
+        std::env::temp_dir().join(format!("flipflop-ipc-json-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ask = |args: &'static [&'static str]| {
+        let dir = dir.clone();
+        tokio::task::spawn_blocking(move || {
+            cli(
+                &dir,
+                &[&["--json", "--no-start", "--wait", "0"], args].concat(),
+            )
+        })
+    };
+    let json = |o: std::process::Output| -> serde_json::Value {
+        assert!(o.status.success(), "{}", text(&o));
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+
+    let nobody = ask(&["group", "list"]).await.unwrap();
+    assert_eq!(nobody.status.code(), Some(3), "{}", text(&nobody));
+    assert!(!dir.join("state.json").exists(), "it started no node");
+
+    let core = Core::start(&dir, false, |_| {}).await.unwrap();
+    ipc::serve(&dir, core.clone()).unwrap();
+    let gid = core.create_group();
+    core.rename_group(&gid, "films");
+
+    let groups = json(ask(&["group", "list"]).await.unwrap());
+    assert_eq!(groups["groups"][0]["id"], gid.as_str());
+    assert_eq!(groups["groups"][0]["name"], "films");
+    assert!(groups["groups"][0]["peer"].is_null());
+
+    let sent = json(
+        ask(&["text", "send", "films", "https://youtu.be/x"])
+            .await
+            .unwrap(),
+    );
+    assert_eq!(sent["queued"], false);
+    let texts = json(ask(&["text", "list", "--peek"]).await.unwrap());
+    assert_eq!(texts["texts"][0]["text"], "https://youtu.be/x");
+    assert_eq!(texts["texts"][0]["group"], gid.as_str());
+    assert_eq!(texts["texts"][0]["mine"], true);
+
+    let plain = ask(&["pad", "show", "films"]).await.unwrap();
+    assert!(
+        text(&plain).contains("no --json output"),
+        "{}",
+        text(&plain)
+    );
+
+    core.shutdown().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
