@@ -1,6 +1,8 @@
 //! The frame around the pages: the sidebar (desktop) or app bar and bottom navigation (phone), the
 //! messages that flash, and the dialogs.
 
+use std::{cell::RefCell, rc::Rc};
+
 use freya::{prelude::*, radio::use_radio};
 use iroh::EndpointId;
 
@@ -1064,13 +1066,14 @@ impl Component for AppPicker {
     }
 }
 
+#[derive(Clone, PartialEq)]
 enum Target {
     Peer(EndpointId),
     Group(String),
 }
 
 /// Where to send what another app shared with us (Android) or was dropped on the window (desktop):
-/// online groups and peers first, fully offline ones last.
+/// those online when it opens first. Rows then stay in place, and new ones go last.
 #[derive(PartialEq)]
 struct SharePicker;
 
@@ -1082,6 +1085,7 @@ impl Component for SharePicker {
         let me = use_radio::<Model, Channel>(Channel::Me);
         let peers = use_radio::<Model, Channel>(Channel::Peers);
         let groups = use_radio::<Model, Channel>(Channel::Groups);
+        let order = use_hook(|| Rc::new(RefCell::new(Vec::<Target>::new())));
         let _ = peers.read();
         let ready = me.read().core.is_some();
         let Some(share) = ui.read().share.clone() else {
@@ -1117,6 +1121,13 @@ impl Component for SharePicker {
             .collect();
         // Stable: peers before groups within each half, each in its usual order.
         targets.sort_by_key(|t| !t.3);
+        let mut order = order.borrow_mut();
+        for (target, ..) in &targets {
+            if !order.contains(target) {
+                order.push(target.clone());
+            }
+        }
+        targets.sort_by_key(|(target, ..)| order.iter().position(|o| o == target));
         let list = targets
             .into_iter()
             .map(|(target, title, detail, online)| {
